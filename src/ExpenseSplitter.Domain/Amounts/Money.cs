@@ -21,9 +21,9 @@ public readonly record struct Money
         Currency = currency;
     }
 
-    public static Money FromMinor(long minor, Currency currency) => new(minor, currency);
+    public static Money FromMinor(long minor, Currency currency) => new(minor, RequireDefined(currency));
 
-    public static Money Zero(Currency currency) => new(0, currency);
+    public static Money Zero(Currency currency) => new(0, RequireDefined(currency));
 
     public bool IsZero => Minor == 0;
 
@@ -85,7 +85,8 @@ public readonly record struct Money
 
         if (Minor < 0)
         {
-            throw new InvalidOperationException("Only non-negative amounts can be split.");
+            // A refund/correction: split the positive amount, then flip the signs. Same leftover order.
+            return (-this).Allocate(weights).Select(part => -part).ToArray();
         }
 
         var amount = Minor;
@@ -111,6 +112,11 @@ public readonly record struct Money
     /// <summary>"100.00 PLN". Invariant culture, so it looks the same on every machine.</summary>
     public override string ToString() =>
         string.Create(CultureInfo.InvariantCulture, $"{Minor / (decimal)MinorUnitsPerMajor:0.00} {Currency.Code}");
+
+    private static Currency RequireDefined(Currency currency) =>
+        currency.IsDefined
+            ? currency
+            : throw new ArgumentException("Currency is required (use Currency.Of(\"PLN\")).", nameof(currency));
 
     private static void EnsureSameCurrency(Money a, Money b)
     {

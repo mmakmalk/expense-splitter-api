@@ -7,21 +7,30 @@ namespace ExpenseSplitter.Domain.Amounts;
 /// </summary>
 public readonly record struct Currency
 {
-    public string Code { get; }
+    public const int CodeLength = 3;
 
-    private Currency(string code) => Code = code;
+    private readonly string? _code;
+
+    /// <summary>Never null: an uninitialised Currency (default) has an empty code and is rejected by Money.</summary>
+    public string Code => _code ?? "";
+
+    public bool IsDefined => _code is not null;
+
+    private Currency(string code) => _code = code;
 
     public static Currency Pln { get; } = new("PLN");
 
     public static Currency Of(string code)
     {
-        var normalized = (code ?? "").Trim().ToUpperInvariant();
-        if (normalized.Length != 3 || !normalized.All(c => c is >= 'A' and <= 'Z'))
+        var trimmed = (code ?? "").Trim();
+
+        // Check ASCII letters BEFORE upper-casing: ToUpperInvariant turns e.g. Turkish 'ı' into 'I'.
+        if (trimmed.Length != CodeLength || !trimmed.All(char.IsAsciiLetter))
         {
             throw new ArgumentException("Currency must be a three-letter code, e.g. PLN.", nameof(code));
         }
 
-        return new Currency(normalized);
+        return new Currency(trimmed.ToUpperInvariant());
     }
 
     public override string ToString() => Code;

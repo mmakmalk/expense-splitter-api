@@ -65,7 +65,7 @@ public class MoneyTests
     {
         // 10.00 PLN in shares 1:1:1 → 3.34 + 3.33 + 3.33
         Assert.Equal([334, 333, 333], Grosze(Pln(1000).Allocate([1, 1, 1])));
-        // 10.01 PLN in shares 2:1 → 667.33 + 333.66 → 668 + 333
+        // 10.01 PLN in shares 2:1 → 667.33 + 333.67 → 667 + 333 = 1000, leftover 1 → 668 + 333
         Assert.Equal([668, 333], Grosze(Pln(1001).Allocate([2, 1])));
     }
 
@@ -109,10 +109,33 @@ public class MoneyTests
         Assert.Throws<ArgumentException>(() => Pln(100).Allocate([]));
         Assert.Throws<ArgumentException>(() => Pln(100).Allocate([0, 0]));
         Assert.Throws<ArgumentException>(() => Pln(100).Allocate([50, -10]));
-        Assert.Throws<InvalidOperationException>(() => Pln(-100).Allocate([1, 1]));
+
+    }
+
+    [Fact]
+    public void Negative_amounts_split_with_the_same_leftover_order()
+    {
+        // A refund of -100.00 PLN for 3 people mirrors +100.00.
+        Assert.Equal([-3334, -3333, -3333], Grosze(Pln(-10000).SplitEvenly(3)));
     }
 
     // ---------- arithmetic and currencies ----------
+
+    [Fact]
+    public void Overflow_throws_instead_of_silently_wrapping_around()
+    {
+        Assert.Throws<OverflowException>(() => Pln(long.MaxValue) + Pln(1));
+        Assert.Throws<OverflowException>(() => Pln(long.MinValue) - Pln(1));
+        Assert.Throws<OverflowException>(() => -Pln(long.MinValue));
+    }
+
+    [Fact]
+    public void Money_without_a_currency_is_rejected()
+    {
+        Assert.Throws<ArgumentException>(() => Money.FromMinor(100, default));
+        Assert.Throws<ArgumentException>(() => Money.Zero(default));
+        Assert.Equal("", default(Currency).Code); // never null
+    }
 
     [Fact]
     public void Adding_and_subtracting_in_the_same_currency()
@@ -144,9 +167,12 @@ public class MoneyTests
     [InlineData("PLNX")]
     [InlineData("P1N")]
     [InlineData("zł")]
-    public void Invalid_currency_codes_are_rejected(string input)
+    [InlineData("pın")] // Turkish dotless i would upper-case to "PIN"
+    [InlineData("ſek")] // long s would upper-case to "SEK"
+    [InlineData(null)]
+    public void Invalid_currency_codes_are_rejected(string? input)
     {
-        Assert.Throws<ArgumentException>(() => Currency.Of(input));
+        Assert.Throws<ArgumentException>(() => Currency.Of(input!));
     }
 
     [Fact]
