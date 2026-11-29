@@ -1,8 +1,8 @@
 using System.Security.Claims;
+using ExpenseSplitter.Api.Infrastructure.Auth;
 using ExpenseSplitter.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace ExpenseSplitter.Api.Features.Auth;
 
@@ -17,7 +17,7 @@ public static class GetMe
     public static async Task<Results<Ok<Response>, ProblemHttpResult>> HandleAsync(
         ClaimsPrincipal principal, AppDbContext db, CancellationToken ct)
     {
-        if (!Guid.TryParse(principal.FindFirstValue(JwtRegisteredClaimNames.Sub), out var userId))
+        if (principal.GetUserId() is not { } userId)
         {
             return Unauthorized();
         }
