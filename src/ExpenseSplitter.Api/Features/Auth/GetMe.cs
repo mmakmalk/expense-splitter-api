@@ -31,5 +31,5 @@ public static class GetMe
     }
 
     private static ProblemHttpResult Unauthorized() =>
-        TypedResults.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Unauthorized");
+        TypedResults.Problem("The token is not valid or the account no longer exists.", statusCode: StatusCodes.Status401Unauthorized, title: "Unauthorized");
 }

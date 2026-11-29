@@ -22,10 +22,12 @@ services:
   api:
     build: .
     environment:
-      # Production by default: errors never show stack traces. Set ASPNETCORE_ENVIRONMENT=Development in .env to debug.
-      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
-      # Secret for signing login tokens (JWT). At least 32 characters.
-      Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env (copy .env.example)}
+      # Production by default: errors never show stack traces. Set API_ENVIRONMENT=Development in .env to debug.
+      # (Own name on purpose: a global ASPNETCORE_ENVIRONMENT=Development in your shell won't leak in.)
+      ASPNETCORE_ENVIRONMENT: ${API_ENVIRONMENT:-Production}
+      # Secret for signing login tokens (JWT), from .env. Not marked required here, so that
+      # `docker compose up db -d` works without it. The API itself refuses to start without a valid key.
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:-}
       # Host "db" = the service above.
       # Gss Encryption Mode=Disable: the slim Linux .NET image has no Kerberos library, so Npgsql
       # would log "libgssapi_krb5.so.2 not found" on every start. We don't use Kerberos.

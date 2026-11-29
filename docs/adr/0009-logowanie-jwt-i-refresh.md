@@ -27,5 +27,8 @@ Użytkownicy muszą się logować, a API musi wiedzieć, kto pyta. Po zalogowani
 - Refresh token: losowy, 7 dni. W bazie trzymamy tylko jego hash. Każde użycie daje nowy token, a stary przestaje działać (rotacja). Użycie starego tokenu drugi raz oznacza kradzież i unieważnia całą „rodzinę” tokenów.
 - `POST /auth/refresh`, `POST /auth/logout`.
 
+### Świadomy kompromis: rejestracja zdradza, czy e-mail ma konto
+`POST /auth/register` odpowiada 409 „Email already registered”, więc ktoś może sprawdzić, czy dany e-mail ma konto. Ukrycie tego wymagałoby odpowiadania „sprawdź skrzynkę” i wysyłania maili, a tego w projekcie nie ma. Przyjmujemy to, tak jak większość aplikacji. Logowanie tego nie zdradza.
+
 ### Czego (jeszcze) nie ma
 - Limitu prób logowania (rate limiting): ktoś może zgadywać hasła bez ograniczeń. Do rozważenia przed wydaniem.

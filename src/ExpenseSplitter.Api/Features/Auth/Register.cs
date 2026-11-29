@@ -39,9 +39,10 @@ public static class Register
         {
             user = User.Create(request.Email, request.DisplayName, passwords.Hash(request.Password), time.GetUtcNow());
         }
-        catch (ArgumentException e)
+        catch (ArgumentException)
         {
-            return TypedResults.Problem(e.Message, statusCode: StatusCodes.Status400BadRequest, title: "Invalid data");
+            // Rare: passed the request checks but not the domain rules (e.g. only spaces).
+            return TypedResults.Problem("Email or display name is not valid.", statusCode: StatusCodes.Status400BadRequest, title: "Invalid data");
         }
 
         db.Users.Add(user);

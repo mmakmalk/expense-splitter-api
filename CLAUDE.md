@@ -39,6 +39,7 @@ Zobacz `docs/adr/`. Najważniejsze:
   `[Collection(ApiCollection.Name)] public class XTests(ApiFactory api) : IntegrationTest(api)`.
   Masz wtedy `Client` (HttpClient do API) i czystą bazę na starcie każdego testu.
 - Nazwy testów opisują zachowanie: `Health_returns_200_Healthy`.
+- Zegar w testach: `Api.Time` (FakeTimeProvider), wspólny dla wszystkich testów, który może iść tylko do przodu. Liczymy czas zawsze względem `Api.Time.GetUtcNow()`, nigdy względem stałej daty ani `DateTime.UtcNow`.
 - Wymagają działającego Docker Desktop.
 
 ## Komendy

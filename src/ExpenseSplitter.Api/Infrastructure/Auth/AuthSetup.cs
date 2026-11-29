@@ -32,6 +32,8 @@ public static class AuthSetup
                     ValidAudience = settings.Audience,
                     IssuerSigningKey = AccessTokenIssuer.SigningKey(settings),
                     ValidAlgorithms = [SecurityAlgorithms.HmacSha256], // reject "alg: none" and others
+                    // NOTE: a custom LifetimeValidator (below) replaces the built-in check, so this flag
+                    // alone does nothing. `expires is not null` in LifetimeValidator is what rejects tokens without exp.
                     RequireExpirationTime = true,
                     ClockSkew = ClockSkew,
                     NameClaimType = "name",

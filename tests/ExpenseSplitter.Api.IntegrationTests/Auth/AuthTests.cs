@@ -98,6 +98,21 @@ public class AuthTests(ApiFactory api) : IntegrationTest(api)
         Assert.Equal(a.Detail, b.Detail);
     }
 
+    [Fact]
+    public async Task Login_with_broken_hash_in_database_returns_401_not_500()
+    {
+        await RegisterAsync("ania@example.pl", "Ania", Password);
+        await using (var scope = Api.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.Database.ExecuteSqlRawAsync("UPDATE users SET password_hash = 'not-base64!'");
+        }
+
+        var response = await Client.PostAsJsonAsync("/auth/login", new { email = "ania@example.pl", password = Password });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
     // ---------- the access token ----------
 
     [Fact]
