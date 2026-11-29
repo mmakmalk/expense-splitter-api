@@ -30,6 +30,8 @@ Zobacz `docs/adr/`. Najważniejsze:
 - ADR-0003: .NET 10. Wspólne ustawienia w `Directory.Build.props` (ostrzeżenia = błędy).
 - ADR-0004: Minimal APIs. Jeden endpoint = jeden plik w `Features/<Funkcja>/`. Bez MediatR.
 - ADR-0006: migracje bazy wykonują się przy starcie aplikacji.
+- ADR-0007: wszystkie błędy jako ProblemDetails. ADR-0008: walidacja wbudowana w .NET 10 (atrybuty).
+- ADR-0009: logowanie: JWT na 15 min + refresh token na 7 dni (rotacja). Klucz `Jwt:SigningKey` nigdy w repo.
 - ADR-0005: testy integracyjne z prawdziwym Postgresem (Testcontainers), jeden kontener na przebieg, czyszczenie bazy przez Respawn przed każdym testem.
 
 ## Testy
@@ -45,6 +47,14 @@ Zobacz `docs/adr/`. Najważniejsze:
 - API + baza: `docker compose up --build` (wymaga `.env`, wzór w `.env.example`)
 - Health check: `GET /health` (sprawdza też bazę)
 - Nowa migracja EF Core: `dotnet ef migrations add <Nazwa> -p src/ExpenseSplitter.Api -o Infrastructure/Persistence/Migrations`. Migracje wykonują się same przy starcie API (ADR-0006).
+
+## Endpointy (wzór dla każdej funkcji)
+- `src/ExpenseSplitter.Api/Features/<Funkcja>/<Akcja>.cs`: statyczna klasa z `Request` (record + atrybuty walidacji), `Response`, `Map(group)` i `HandleAsync(...)`.
+- `Features/<Funkcja>/<Funkcja>Endpoints.cs` tworzy grupę (`MapGroup("/...")`) i wywołuje `Map` każdej akcji. `Program.cs` wywołuje `app.Map<Funkcja>Endpoints()`.
+- Wyniki przez `TypedResults`. Błędy przez `TypedResults.Problem(detail, statusCode, title)` (ADR-0007).
+- Walidacja kształtu danych: atrybuty na requeście (ADR-0008). Reguły biznesowe: w Domain albo w handlerze.
+- Endpoint wymagający logowania: `.RequireAuthorization()`. Id zalogowanego użytkownika jest w claimie `sub`.
+- Czas zawsze z wstrzykniętego `TimeProvider`, nigdy z `DateTime.UtcNow`.
 
 ## Baza danych
 - `AppDbContext` jest w `src/ExpenseSplitter.Api/Infrastructure/Persistence/`. Mapowanie encji tylko przez `IEntityTypeConfiguration` w `Configurations/`, nigdy przez atrybuty w Domain.

@@ -1,5 +1,10 @@
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Respawn;
 using Testcontainers.PostgreSql;
@@ -17,6 +22,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public string ConnectionString => _db.GetConnectionString();
 
+    /// <summary>The app's clock in tests. Only moves when a test calls Time.Advance(...).</summary>
+    public FakeTimeProvider Time { get; } = new(DateTimeOffset.UtcNow);
+
+    /// <summary>Random per test run: real tokens from other runs or environments never work here.</summary>
+    public string JwtSigningKey { get; } = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
+
     public async Task InitializeAsync()
     {
         await _db.StartAsync();
@@ -26,6 +37,13 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         // Same key the app reads in Docker (ConnectionStrings__Default), now pointing at the test container.
         builder.UseSetting("ConnectionStrings:Default", ConnectionString);
+        builder.UseSetting("Jwt:SigningKey", JwtSigningKey);
+
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(Time);
+        });
     }
 
     /// <summary>Deletes all rows from all tables, so every test starts from an empty database.</summary>

@@ -22,7 +22,10 @@ services:
   api:
     build: .
     environment:
-      ASPNETCORE_ENVIRONMENT: Development
+      # Production by default: errors never show stack traces. Set ASPNETCORE_ENVIRONMENT=Development in .env to debug.
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      # Secret for signing login tokens (JWT). At least 32 characters.
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env (copy .env.example)}
       # Host "db" = the service above.
       # Gss Encryption Mode=Disable: the slim Linux .NET image has no Kerberos library, so Npgsql
       # would log "libgssapi_krb5.so.2 not found" on every start. We don't use Kerberos.
