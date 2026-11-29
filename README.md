@@ -30,6 +30,17 @@ curl -X POST localhost:5080/auth/refresh -H "Content-Type: application/json" -d 
 curl -X POST localhost:5080/auth/logout -H "Content-Type: application/json" -d '{"refreshToken":"<refreshToken>"}'
 ```
 
+### Przykład: grupy
+```bash
+T="Authorization: Bearer <accessToken>"; J="Content-Type: application/json"
+curl -X POST localhost:5080/groups -H "$T" -H "$J" -d '{"name":"Wyjazd w góry"}'           # → 201 { "id": "...", "members": [...] }
+curl -X POST localhost:5080/groups/<id>/members -H "$T" -H "$J" -d '{"email":"bartek@example.pl"}'
+curl localhost:5080/groups -H "$T"                  # moje grupy
+curl localhost:5080/groups/<id> -H "$T"             # szczegóły (spoza grupy → 404)
+curl -X DELETE localhost:5080/groups/<id> -H "$T"   # tylko twórca
+```
+> **Windows / Git Bash:** polskie znaki wpisane w `-d '...'` mogą dotrzeć jako złe kodowanie (API odpowie 400). Zapisz JSON do pliku w UTF-8 i wyślij go przez `--data-binary @plik.json`.
+
 ### Samo API, bez Dockera
 Uruchom samą bazę i raz podaj aplikacji jej adres jako lokalny sekret (nie trafia do gita):
 ```bash

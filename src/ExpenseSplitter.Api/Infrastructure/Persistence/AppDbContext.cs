@@ -1,3 +1,4 @@
+using ExpenseSplitter.Domain.Groups;
 using ExpenseSplitter.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,6 +10,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<User> Users => Set<User>();
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<Group> Groups => Set<Group>();
+
+    public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
