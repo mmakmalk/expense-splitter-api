@@ -56,5 +56,16 @@ public sealed class User
         return new User(Guid.CreateVersion7(nowUtc), normalizedEmail, trimmedName, passwordHash, nowUtc);
     }
 
+    /// <summary>Used when the hashing settings got stronger and the old hash should be replaced.</summary>
+    public void ReplacePasswordHash(string passwordHash)
+    {
+        if (string.IsNullOrWhiteSpace(passwordHash))
+        {
+            throw new ArgumentException("Password hash is required.", nameof(passwordHash));
+        }
+
+        PasswordHash = passwordHash;
+    }
+
     public static string NormalizeEmail(string email) => (email ?? "").Trim().ToLowerInvariant();
 }

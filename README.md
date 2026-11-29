@@ -12,9 +12,18 @@ API do dzielenia wspólnych wydatków w grupie (np. na wyjeździe): kto zapłaci
 
 ### Przez Docker (API + baza)
 ```bash
-cp .env.example .env      # potem ustaw własne hasło w .env
+cp .env.example .env      # potem ustaw własne hasło i JWT_SIGNING_KEY (openssl rand -base64 48)
 docker compose up --build
 curl http://localhost:5080/health   # → Healthy
+```
+
+### Przykład: konto i logowanie
+```bash
+curl -X POST localhost:5080/auth/register -H "Content-Type: application/json" \
+  -d '{"email":"ania@example.pl","displayName":"Ania","password":"correct-horse-battery"}'
+curl -X POST localhost:5080/auth/login -H "Content-Type: application/json" \
+  -d '{"email":"ania@example.pl","password":"correct-horse-battery"}'      # → { "accessToken": "..." }
+curl localhost:5080/auth/me -H "Authorization: Bearer <accessToken>"
 ```
 
 ### Samo API, bez Dockera
@@ -22,6 +31,7 @@ Uruchom samą bazę i raz podaj aplikacji jej adres jako lokalny sekret (nie tra
 ```bash
 docker compose up db -d
 dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=expense_splitter;Username=expense;Password=<hasło z .env>" --project src/ExpenseSplitter.Api
+dotnet user-secrets set "Jwt:SigningKey" "<min. 32 losowe znaki>" --project src/ExpenseSplitter.Api
 dotnet run --project src/ExpenseSplitter.Api
 ```
 Tabele w bazie tworzą się same przy starcie aplikacji.
