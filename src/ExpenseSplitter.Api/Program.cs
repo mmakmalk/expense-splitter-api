@@ -1,4 +1,5 @@
 using ExpenseSplitter.Api.Features.Auth;
+using ExpenseSplitter.Api.Features.Groups;
 using ExpenseSplitter.Api.Infrastructure.Auth;
 using ExpenseSplitter.Api.Infrastructure.Persistence;
 
@@ -28,6 +29,7 @@ app.UseAuthorization();
 // "Is the API alive and can it reach the database?" Answers 200 "Healthy".
 app.MapHealthChecks("/health");
 app.MapAuthEndpoints();
+app.MapGroupsEndpoints();
 
 app.Run();
 

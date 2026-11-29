@@ -1,9 +1,6 @@
 // Szablon dla /new-endpoint. Zamień: MyFeature, MyAction, "/route", dane żądania.
-// Gdy MyFeature = Auth, usuń drugą linię `using ExpenseSplitter.Api.Features.Auth;` (duplikat = błąd builda).
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using ExpenseSplitter.Api.Features.Auth;
 using ExpenseSplitter.Api.Features.MyFeature;
 using ExpenseSplitter.Api.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
@@ -16,7 +13,7 @@ public class MyActionTests(ApiFactory api) : IntegrationTest(api)
     [Fact]
     public async Task MyAction_does_the_happy_path()
     {
-        var token = await RegisterAndLoginAsync("ania@example.pl");
+        var token = await CreateUserAndLoginAsync("ania@example.pl");
 
         var response = await SendAsync(HttpMethod.Post, "/route", token, new { name = "..." });
 
@@ -28,7 +25,7 @@ public class MyActionTests(ApiFactory api) : IntegrationTest(api)
     [Fact]
     public async Task MyAction_with_invalid_data_returns_400_listing_bad_fields()
     {
-        var token = await RegisterAndLoginAsync("ania@example.pl");
+        var token = await CreateUserAndLoginAsync("ania@example.pl");
 
         var response = await SendAsync(HttpMethod.Post, "/route", token, new { name = "" });
 
@@ -54,30 +51,5 @@ public class MyActionTests(ApiFactory api) : IntegrationTest(api)
         Assert.Fail("TODO: sprawdź, że inny użytkownik nie ma dostępu do tego zasobu.");
     }
 
-    // ---------- helpers (gdy powtarzają się w wielu plikach, przenieś je do IntegrationTest) ----------
-
-    private async Task<string> RegisterAndLoginAsync(string email, string password = "correct-horse-battery")
-    {
-        (await Client.PostAsJsonAsync("/auth/register", new { email, displayName = email.Split('@')[0], password }))
-            .EnsureSuccessStatusCode();
-        var login = await Client.PostAsJsonAsync("/auth/login", new { email, password });
-        login.EnsureSuccessStatusCode();
-        return (await login.Content.ReadFromJsonAsync<TokenResponse>())!.AccessToken;
-    }
-
-    private Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, string? token, object? body = null)
-    {
-        var request = new HttpRequestMessage(method, url);
-        if (token is not null)
-        {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        }
-
-        if (body is not null)
-        {
-            request.Content = JsonContent.Create(body);
-        }
-
-        return Client.SendAsync(request);
-    }
+    // Pomocniki CreateUserAndLoginAsync(email) i SendAsync(method, url, token, body) są w klasie bazowej IntegrationTest.
 }

@@ -32,6 +32,7 @@ Zobacz `docs/adr/`. Najważniejsze:
 - ADR-0006: migracje bazy wykonują się przy starcie aplikacji.
 - ADR-0007: wszystkie błędy jako ProblemDetails. ADR-0008: walidacja wbudowana w .NET 10 (atrybuty).
 - ADR-0009: logowanie: JWT na 15 min + refresh token na 7 dni (rotacja). Klucz `Jwt:SigningKey` nigdy w repo.
+- ADR-0010: grupy: tylko osoby z kontem, wszyscy członkowie równi, usuwa tylko twórca. Spoza grupy → zawsze 404 (zapytania zawężone do członka: `GroupQueries.LoadForMemberAsync`).
 - ADR-0005: testy integracyjne z prawdziwym Postgresem (Testcontainers), jeden kontener na przebieg, czyszczenie bazy przez Respawn przed każdym testem.
 
 ## Testy
