@@ -1,0 +1,16 @@
+using ExpenseSplitter.Domain.Users;
+using Microsoft.EntityFrameworkCore;
+
+namespace ExpenseSplitter.Api.Infrastructure.Persistence;
+
+/// <summary>The app's connection to PostgreSQL. One DbSet per table.</summary>
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+{
+    public DbSet<User> Users => Set<User>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        // Picks up every IEntityTypeConfiguration in this project (e.g. UserConfiguration).
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+    }
+}

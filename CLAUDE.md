@@ -29,6 +29,7 @@ Zobacz `docs/adr/`. Najważniejsze:
 - ADR-0001: vertical slices w `ExpenseSplitter.Api`, czysta logika w `ExpenseSplitter.Domain` (bez zależności od EF Core i ASP.NET).
 - ADR-0003: .NET 10. Wspólne ustawienia w `Directory.Build.props` (ostrzeżenia = błędy).
 - ADR-0004: Minimal APIs. Jeden endpoint = jeden plik w `Features/<Funkcja>/`. Bez MediatR.
+- ADR-0006: migracje bazy wykonują się przy starcie aplikacji.
 - ADR-0005: testy integracyjne z prawdziwym Postgresem (Testcontainers), jeden kontener na przebieg, czyszczenie bazy przez Respawn przed każdym testem.
 
 ## Testy
@@ -42,4 +43,10 @@ Zobacz `docs/adr/`. Najważniejsze:
 - Build: `dotnet build ExpenseSplitter.slnx`
 - Testy: `dotnet test ExpenseSplitter.slnx`
 - API + baza: `docker compose up --build` (wymaga `.env`, wzór w `.env.example`)
-- Health check: `GET /health`
+- Health check: `GET /health` (sprawdza też bazę)
+- Nowa migracja EF Core: `dotnet ef migrations add <Nazwa> -p src/ExpenseSplitter.Api -o Infrastructure/Persistence/Migrations`. Migracje wykonują się same przy starcie API (ADR-0006).
+
+## Baza danych
+- `AppDbContext` jest w `src/ExpenseSplitter.Api/Infrastructure/Persistence/`. Mapowanie encji tylko przez `IEntityTypeConfiguration` w `Configurations/`, nigdy przez atrybuty w Domain.
+- Encje (np. `User`) żyją w `ExpenseSplitter.Domain`. Id to UUID v7 tworzony w domenie (`Guid.CreateVersion7`).
+- Nazwy tabel i kolumn: snake_case (automatycznie).

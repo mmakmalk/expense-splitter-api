@@ -18,9 +18,13 @@ curl http://localhost:5080/health   # → Healthy
 ```
 
 ### Samo API, bez Dockera
+Uruchom samą bazę i raz podaj aplikacji jej adres jako lokalny sekret (nie trafia do gita):
 ```bash
+docker compose up db -d
+dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=expense_splitter;Username=expense;Password=<hasło z .env>" --project src/ExpenseSplitter.Api
 dotnet run --project src/ExpenseSplitter.Api
 ```
+Tabele w bazie tworzą się same przy starcie aplikacji.
 
 ## Struktura
 ```
