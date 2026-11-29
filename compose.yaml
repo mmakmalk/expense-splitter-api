@@ -23,7 +23,10 @@ services:
     build: .
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      # Used from step 4 (database). Host "db" = the service above.
+      # Host "db" = the service above.
+      # Gss Encryption Mode=Disable: the slim Linux .NET image has no Kerberos library, so Npgsql
+      # would log "libgssapi_krb5.so.2 not found" on every start. We don't use Kerberos.
+      # Not needed for `dotnet run` on Windows.
       ConnectionStrings__Default: "Host=db;Port=5432;Database=expense_splitter;Username=${POSTGRES_USER:-expense};Password=${POSTGRES_PASSWORD};Gss Encryption Mode=Disable"
     ports:
       # Change API_PORT in .env if 5080 is taken on this computer.

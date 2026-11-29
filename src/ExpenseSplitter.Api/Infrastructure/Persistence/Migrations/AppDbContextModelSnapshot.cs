@@ -56,7 +56,10 @@ namespace ExpenseSplitter.Api.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_users_email");
 
-                    b.ToTable("users", (string)null);
+                    b.ToTable("users", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_users_email_lowercase", "email = lower(email)");
+                        });
                 });
 #pragma warning restore 612, 618
         }

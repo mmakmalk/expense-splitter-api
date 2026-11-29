@@ -2,8 +2,7 @@ using ExpenseSplitter.Api.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddHealthChecks();
-builder.Services.AddPersistence(builder.Configuration);
+builder.Services.AddPersistence(builder.Configuration); // also registers health checks
 
 var app = builder.Build();
 

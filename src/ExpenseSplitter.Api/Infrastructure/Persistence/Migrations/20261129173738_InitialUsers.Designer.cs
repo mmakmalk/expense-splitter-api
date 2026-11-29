@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace ExpenseSplitter.Api.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261129172643_InitialUsers")]
+    [Migration("20261129173738_InitialUsers")]
     partial class InitialUsers
     {
         /// <inheritdoc />
@@ -59,7 +59,10 @@ namespace ExpenseSplitter.Api.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_users_email");
 
-                    b.ToTable("users", (string)null);
+                    b.ToTable("users", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_users_email_lowercase", "email = lower(email)");
+                        });
                 });
 #pragma warning restore 612, 618
         }

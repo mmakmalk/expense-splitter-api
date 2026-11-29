@@ -9,6 +9,10 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
 {
     public void Configure(EntityTypeBuilder<User> builder)
     {
+        // Second lock for "one account per email": even raw SQL or a future method
+        // that skips User.NormalizeEmail cannot store an upper-case email.
+        builder.ToTable(t => t.HasCheckConstraint("ck_users_email_lowercase", "email = lower(email)"));
+
         builder.HasKey(u => u.Id);
         builder.Property(u => u.Id).ValueGeneratedNever(); // the domain creates the UUID v7
 

@@ -24,6 +24,7 @@ namespace ExpenseSplitter.Api.Infrastructure.Persistence.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_users", x => x.id);
+                    table.CheckConstraint("ck_users_email_lowercase", "email = lower(email)");
                 });
 
             migrationBuilder.CreateIndex(

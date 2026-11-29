@@ -51,7 +51,9 @@ public sealed class User
             throw new ArgumentException("Password hash is required.", nameof(passwordHash));
         }
 
-        return new User(Guid.CreateVersion7(now), normalizedEmail, trimmedName, passwordHash, now);
+        // Always store UTC: PostgreSQL (timestamptz via Npgsql) refuses other offsets, e.g. Polish time +01:00.
+        var nowUtc = now.ToUniversalTime();
+        return new User(Guid.CreateVersion7(nowUtc), normalizedEmail, trimmedName, passwordHash, nowUtc);
     }
 
     public static string NormalizeEmail(string email) => (email ?? "").Trim().ToLowerInvariant();

@@ -47,6 +47,32 @@ public class DatabaseTests(ApiFactory api) : IntegrationTest(api)
         Assert.Contains("ix_users_email", error.InnerException?.Message);
     }
 
+    [Fact]
+    public async Task User_created_with_polish_local_time_is_saved_as_utc()
+    {
+        var polishTime = new DateTimeOffset(2026, 11, 29, 13, 0, 0, TimeSpan.FromHours(1));
+        await SaveAsync(User.Create("ania@example.pl", "Ania", "hash", polishTime));
+
+        await using var scope = Api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var saved = await db.Users.SingleAsync();
+
+        Assert.Equal(TimeSpan.Zero, saved.CreatedAt.Offset);
+        Assert.Equal(polishTime, saved.CreatedAt); // same moment in time
+    }
+
+    [Fact]
+    public async Task Database_rejects_upper_case_email_even_from_raw_sql()
+    {
+        await using var scope = Api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        var error = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO users (id, email, display_name, password_hash, created_at) " +
+            "VALUES (gen_random_uuid(), 'ANIA@example.pl', 'Ania', 'hash', now())"));
+        Assert.Equal("ck_users_email_lowercase", error.ConstraintName);
+    }
+
     private async Task SaveAsync(User user)
     {
         await using var scope = Api.Services.CreateAsyncScope();
