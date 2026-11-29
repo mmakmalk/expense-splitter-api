@@ -1,10 +1,15 @@
+using ExpenseSplitter.Api.Infrastructure.Persistence;
+
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddHealthChecks();
+builder.Services.AddPersistence(builder.Configuration); // also registers health checks
 
 var app = builder.Build();
 
-// "Is the API alive?" Answers 200 "Healthy". Used by us, Docker and the tests.
+// Create/update tables before accepting requests (ADR-0006).
+await app.MigrateDatabaseAsync();
+
+// "Is the API alive and can it reach the database?" Answers 200 "Healthy".
 app.MapHealthChecks("/health");
 
 app.Run();
