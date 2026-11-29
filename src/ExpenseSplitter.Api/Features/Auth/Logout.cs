@@ -13,7 +13,7 @@ namespace ExpenseSplitter.Api.Features.Auth;
 /// </summary>
 public static class Logout
 {
-    public sealed record Request([property: Required, MaxLength(200)] string RefreshToken);
+    public sealed record Request([property: Required, MaxLength(RefreshTokenIssuer.TokenMaxLength)] string RefreshToken);
 
     public static void Map(IEndpointRouteBuilder group) =>
         group.MapPost("/logout", HandleAsync).AllowAnonymous();

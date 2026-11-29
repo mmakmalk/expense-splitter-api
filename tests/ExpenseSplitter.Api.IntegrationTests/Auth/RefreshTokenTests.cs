@@ -121,16 +121,47 @@ public class RefreshTokenTests(ApiFactory api) : IntegrationTest(api)
     }
 
     [Fact]
-    public async Task Two_refreshes_with_the_same_token_at_once_give_exactly_one_new_pair()
+    public async Task Same_token_used_twice_at_once_is_treated_as_theft()
     {
         var tokens = await RegisterAndLoginAsync();
 
+        // A thief and the real user fire at the very same moment.
         var results = await Task.WhenAll(RefreshAsync(tokens.RefreshToken), RefreshAsync(tokens.RefreshToken));
 
         Assert.Equal(1, results.Count(r => r.StatusCode == HttpStatusCode.OK));
+        var winner = (await results.Single(r => r.IsSuccessStatusCode).Content.ReadFromJsonAsync<TokenResponse>())!;
+        // The second use was detected as reuse, so even the winner's new pass is dead.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await RefreshAsync(winner.RefreshToken)).StatusCode);
+        Assert.Equal(0, await CountActiveTokensAsync());
+    }
+
+    [Fact]
+    public async Task Logout_at_the_same_moment_as_a_refresh_leaves_no_working_token()
+    {
+        var tokens = await RegisterAndLoginAsync();
+
+        await Task.WhenAll(RefreshAsync(tokens.RefreshToken), LogoutAsync(tokens.RefreshToken));
+
+        // Whichever ran first, the family must end up fully revoked.
+        Assert.Equal(0, await CountActiveTokensAsync());
+    }
+
+    [Fact]
+    public async Task Retrying_a_refresh_with_the_same_token_logs_the_session_out()
+    {
+        // Known trade-off (ADR-0009): a client that lost the response and retries looks like a thief.
+        var tokens = await RegisterAndLoginAsync();
+        var fresh = (await (await RefreshAsync(tokens.RefreshToken)).Content.ReadFromJsonAsync<TokenResponse>())!;
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await RefreshAsync(tokens.RefreshToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await RefreshAsync(fresh.RefreshToken)).StatusCode);
+    }
+
+    private async Task<int> CountActiveTokensAsync()
+    {
         await using var scope = Api.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        Assert.True(await db.RefreshTokens.CountAsync() <= 2); // the login token + at most one replacement
+        return await db.RefreshTokens.CountAsync(t => t.RevokedAt == null);
     }
 
     // ---------- helpers ----------

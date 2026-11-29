@@ -27,7 +27,11 @@ Użytkownicy muszą się logować, a API musi wiedzieć, kto pyta. Po zalogowani
 - Login zwraca też `refreshToken` (32 losowe bajty) i jego datę ważności. W bazie (`refresh_tokens`) trzymamy tylko **SHA-256** tokenu: przy losowym tokenie to wystarczy, bo nie ma czego zgadywać.
 - `POST /auth/refresh` → nowa para tokenów. Stary refresh token zostaje unieważniony (**rotacja**). Każda wymiana daje nowe 7 dni (okno przesuwne): kto korzysta z aplikacji co tydzień, nie musi się logować.
 - **Wykrywanie kradzieży:** każdy login zaczyna „rodzinę” tokenów. Użycie już wymienionego tokenu unieważnia całą rodzinę, więc złodziej i prawdziwy użytkownik muszą się zalogować od nowa. Inne logowania (np. telefon i laptop) to osobne rodziny i nie są ruszane.
-- **Dwie wymiany tego samego tokenu naraz:** optymistyczna współbieżność na kolumnie systemowej `xmin`. Wygrywa jedna, druga dostaje 401.
+- **Zapytania w tej samej chwili:** refresh i logout najpierw blokują wszystkie wiersze rodziny (`SELECT ... FOR UPDATE` w transakcji). Operacje na jednej rodzinie wykonują się więc zawsze po kolei:
+  - dwie wymiany tego samego tokenu naraz: pierwsza wygrywa, druga czeka, widzi token unieważniony i traktuje to jako kradzież, czyli unieważnia całą rodzinę, łącznie z tokenem przed chwilą wydanym zwycięzcy;
+  - logout w trakcie refresh: logout czeka, a potem unieważnia także właśnie wydany token.
+  - `xmin` (wersja wiersza) zostaje jako dodatkowe zabezpieczenie.
+- **Świadomy kompromis:** klient, który zgubił odpowiedź (zerwane połączenie) i ponawia refresh tym samym tokenem, wygląda dokładnie jak złodziej, więc ta sesja zostaje wylogowana. Tak samo dwie karty przeglądarki odświeżające w tej samej chwili. Bezpieczniej wylogować za dużo niż zostawić złodzieja. Gdyby to przeszkadzało, można dodać kilkusekundowe „okno łaski”.
 - `POST /auth/logout` unieważnia rodzinę tokenu i zawsze zwraca 204. **Access token działa jeszcze do wygaśnięcia (max 15 min).** To cena biletów bez stanu (JWT): serwer ich nie pamięta, więc nie może ich „odwołać”.
 - Nieznany, przeterminowany i unieważniony token dają tę samą odpowiedź 401.
 - Usunięcie użytkownika usuwa jego tokeny (kaskada).

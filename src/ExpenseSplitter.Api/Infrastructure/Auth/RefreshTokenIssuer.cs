@@ -11,6 +11,9 @@ public sealed record IssuedRefreshToken(string Token, RefreshToken Entity);
 /// <summary>Creates refresh tokens: 32 random bytes (256 bits), so they cannot be guessed.</summary>
 public sealed class RefreshTokenIssuer(IOptions<JwtOptions> options, TimeProvider time)
 {
+    /// <summary>Our tokens are 43 characters. Longer input is rejected before hashing.</summary>
+    public const int TokenMaxLength = 200;
+
     public IssuedRefreshToken Issue(Guid userId, Guid familyId)
     {
         var token = Base64UrlEncode(RandomNumberGenerator.GetBytes(32));

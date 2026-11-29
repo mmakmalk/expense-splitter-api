@@ -50,7 +50,8 @@ Zobacz `docs/adr/`. Najważniejsze:
 - Nowa migracja EF Core: `dotnet ef migrations add <Nazwa> -p src/ExpenseSplitter.Api -o Infrastructure/Persistence/Migrations`. Migracje wykonują się same przy starcie API (ADR-0006).
 
 ## Endpointy (wzór dla każdej funkcji)
-- `src/ExpenseSplitter.Api/Features/<Funkcja>/<Akcja>.cs`: statyczna klasa z `Request` (record + atrybuty walidacji), `Response`, `Map(group)` i `HandleAsync(...)`.
+- `src/ExpenseSplitter.Api/Features/<Funkcja>/<Akcja>.cs`: statyczna klasa z `Request` (record + atrybuty walidacji), `Response`, `Map(group)` i `HandleAsync(...)`. Gdy kilka akcji zwraca dokładnie to samo, mogą dzielić jeden typ odpowiedzi w osobnym pliku (np. `Features/Auth/TokenResponse.cs`).
+- Limity długości: stałe w jednym miejscu (np. `User.EmailMaxLength`, `RefreshTokenIssuer.TokenMaxLength`), nigdy liczby wpisane na sztywno.
 - `Features/<Funkcja>/<Funkcja>Endpoints.cs` tworzy grupę (`MapGroup("/...")`) i wywołuje `Map` każdej akcji. `Program.cs` wywołuje `app.Map<Funkcja>Endpoints()`.
 - Wyniki przez `TypedResults`. Błędy przez `TypedResults.Problem(detail, statusCode, title)` (ADR-0007).
 - Walidacja kształtu danych: atrybuty na requeście (ADR-0008). Reguły biznesowe: w Domain albo w handlerze.

@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using ExpenseSplitter.Api.Infrastructure.Auth;
 using ExpenseSplitter.Api.Infrastructure.Persistence;
+using ExpenseSplitter.Domain.Users;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,7 +14,7 @@ namespace ExpenseSplitter.Api.Features.Auth;
 /// </summary>
 public static class Refresh
 {
-    public sealed record Request([property: Required, MaxLength(200)] string RefreshToken);
+    public sealed record Request([property: Required, MaxLength(RefreshTokenIssuer.TokenMaxLength)] string RefreshToken);
 
     public static void Map(IEndpointRouteBuilder group) =>
         group.MapPost("/refresh", HandleAsync).AllowAnonymous();
@@ -26,19 +27,30 @@ public static class Refresh
         TimeProvider time,
         CancellationToken ct)
     {
-        var now = time.GetUtcNow();
         var hash = RefreshTokenIssuer.Hash(request.RefreshToken);
-        var current = await db.RefreshTokens.SingleOrDefaultAsync(t => t.TokenHash == hash, ct);
+        var familyId = await db.RefreshTokens.AsNoTracking()
+            .Where(t => t.TokenHash == hash)
+            .Select(t => (Guid?)t.FamilyId)
+            .SingleOrDefaultAsync(ct);
 
-        if (current is null)
+        if (familyId is null)
         {
             return Invalid();
         }
 
+        // Everything below runs while holding a lock on the whole family, so a second refresh
+        // or a logout for the same family waits for us. No two of them can interleave.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var family = await LockFamilyAsync(db, familyId.Value, ct);
+        var current = family.Single(t => t.TokenHash == hash);
+        var now = time.GetUtcNow();
+
         if (current.IsRevoked)
         {
             // Reuse of an already exchanged (or logged-out) token: assume theft, cut off the whole family.
-            await RevokeFamilyAsync(db, current.FamilyId, now, ct);
+            // Also what happens when two requests use the same token at once: the second one waits, then lands here.
+            await RevokeAllAsync(db, familyId.Value, now, ct);
+            await transaction.CommitAsync(ct);
             return Invalid();
         }
 
@@ -55,21 +67,33 @@ public static class Refresh
 
         current.Revoke(now);
         var tokens = TokenPair.Issue(user, current.FamilyId, accessTokens, refreshTokens, db);
-
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            // Another request exchanged this same token a moment earlier: that one wins.
-            return Invalid();
-        }
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
 
         return TypedResults.Ok(tokens);
     }
 
-    internal static Task RevokeFamilyAsync(AppDbContext db, Guid familyId, DateTimeOffset now, CancellationToken ct) =>
+    /// <summary>Revokes every token of a family (logout, theft). Takes the same family lock as a refresh.</summary>
+    internal static async Task RevokeFamilyAsync(AppDbContext db, Guid familyId, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await LockFamilyAsync(db, familyId, ct);
+        await RevokeAllAsync(db, familyId, now, ct);
+        await transaction.CommitAsync(ct);
+    }
+
+    /// <summary>
+    /// SELECT ... FOR UPDATE: locks the family's rows until the transaction ends.
+    /// (xmin is selected too, because EF uses it as the row version.)
+    /// </summary>
+    private static Task<List<RefreshToken>> LockFamilyAsync(AppDbContext db, Guid familyId, CancellationToken ct) =>
+        db.RefreshTokens
+            .FromSql($"SELECT *, xmin FROM refresh_tokens WHERE family_id = {familyId} FOR UPDATE")
+            .ToListAsync(ct);
+
+    // A separate statement after the lock: in PostgreSQL's default isolation it sees rows committed
+    // by a refresh we waited for, so a token issued a moment ago is revoked too.
+    private static Task RevokeAllAsync(AppDbContext db, Guid familyId, DateTimeOffset now, CancellationToken ct) =>
         db.RefreshTokens
             .Where(t => t.FamilyId == familyId && t.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now.ToUniversalTime()), ct);
