@@ -1,4 +1,5 @@
-// Szablon dla /new-endpoint. Zamień: Feature, Action, METHOD (MapPost/MapGet/...), "/route", pola Request/Response.
+// Szablon dla /new-endpoint. Zamień: MyFeature, MyAction, MapPost (MapGet/MapPut/MapDelete), "/route", pola Request/Response.
+// GET i DELETE NIE mają ciała: usuń parametr `Request request`, a dane bierz z adresu (np. `Guid id` dla "/route/{id}").
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using ExpenseSplitter.Api.Infrastructure.Auth;
@@ -6,10 +7,10 @@ using ExpenseSplitter.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
-namespace ExpenseSplitter.Api.Features.Feature;
+namespace ExpenseSplitter.Api.Features.MyFeature;
 
-/// <summary>METHOD /route: jedno zdanie, co robi i kto może to wywołać.</summary>
-public static class Action
+/// <summary>POST /route: jedno zdanie, co robi i kto może to wywołać.</summary>
+public static class MyAction
 {
     // Walidacja kształtu danych (ADR-0008). Limity ze stałych, nie liczby wpisane na sztywno.
     public sealed record Request(
@@ -28,11 +29,13 @@ public static class Action
             return TypedResults.Problem("The token is not valid.", statusCode: StatusCodes.Status401Unauthorized, title: "Unauthorized");
         }
 
-        // 1. Wczytaj dane, ZAWSZE zawężone do tego, co należy do userId.
+        // 1. Wczytaj dane, ZAWSZE zawężone do tego, co należy do userId, np.:
+        //    var thing = await db.Things.SingleOrDefaultAsync(t => t.Id == id && t.OwnerId == userId, ct);
         // 2. Reguły biznesowe: wywołaj kod z ExpenseSplitter.Domain.
         // 3. Zapisz: await db.SaveChangesAsync(ct);
         // 4. Zwróć wynik albo TypedResults.Problem(detail, statusCode, title) (ADR-0007).
 
+        await Task.CompletedTask; // usuń, gdy pojawi się pierwsze prawdziwe `await` (bez niego build zgłasza CS1998 = błąd)
         throw new NotImplementedException();
     }
 }

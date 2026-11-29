@@ -56,7 +56,7 @@ Zobacz `docs/adr/`. Najważniejsze:
 - `Features/<Funkcja>/<Funkcja>Endpoints.cs` tworzy grupę (`MapGroup("/...")`) i wywołuje `Map` każdej akcji. `Program.cs` wywołuje `app.Map<Funkcja>Endpoints()`.
 - Wyniki przez `TypedResults`. Błędy przez `TypedResults.Problem(detail, statusCode, title)` (ADR-0007).
 - Walidacja kształtu danych: atrybuty na requeście (ADR-0008). Reguły biznesowe: w Domain albo w handlerze.
-- Endpoint wymagający logowania: `.RequireAuthorization()`. Id zalogowanego użytkownika jest w claimie `sub`.
+- Endpoint wymagający logowania: `.RequireAuthorization()`. Id zalogowanego użytkownika: `principal.GetUserId()` (`Infrastructure/Auth/CurrentUser.cs`). Nie parsuj claimu `sub` ręcznie.
 - Czas zawsze z wstrzykniętego `TimeProvider`, nigdy z `DateTime.UtcNow`.
 
 ## Baza danych

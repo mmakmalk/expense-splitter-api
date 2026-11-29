@@ -27,6 +27,8 @@ Jeśli czegoś brakuje albo opis jest niejasny (co endpoint przyjmuje, co zwraca
 - **Walidacja kształtu danych** atrybutami na `Request` (`[property: Required, MaxLength(...)]`). Limity bierz ze stałych (np. `User.EmailMaxLength`), nigdy nie wpisuj liczb na sztywno (ADR-0008).
 - **Błędy** zawsze przez `TypedResults.Problem(detail, statusCode, title)`. `title` to krótka, stała nazwa błędu, a `detail` to zdanie dla człowieka (ADR-0007).
 - **Typ wyniku** jawnie: `Task<Results<Ok<Response>, ProblemHttpResult>>` itd.
+- **GET i DELETE nie mają ciała:** usuń parametr `Request` z szablonu, a dane bierz z adresu (`/groups/{id}` → `Guid id`) albo z query (`[AsParameters]`). Inaczej aplikacja nie wystartuje.
+- Szablony używają nazw `MyFeature`/`MyAction`: zamień je **wszystkie**. Szablon testów zawiera `Assert.Fail("TODO...")` w teście dostępu do cudzych danych: test trzeba wypełnić, nie usuwać.
 - **Logowanie:** domyślnie `.RequireAuthorization()`. `AllowAnonymous()` tylko tam, gdzie to konieczne (rejestracja, logowanie). Id użytkownika: `principal.GetUserId()`.
 - **Dostęp do cudzych danych:** zawsze filtruj zapytanie po zalogowanym użytkowniku (np. „tylko grupy, do których należy”). Nigdy nie zakładaj, że skoro ktoś zna id, to ma dostęp. Ustaloną regułę (403 czy 404) sprawdź w ADR.
 - **Czas** tylko z wstrzykniętego `TimeProvider`.
