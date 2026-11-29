@@ -18,6 +18,7 @@ public static class AuthSetup
             .ValidateOnStart();
 
         services.AddSingleton<AccessTokenIssuer>();
+        services.AddSingleton<RefreshTokenIssuer>();
         services.AddSingleton<PasswordHashing>();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();

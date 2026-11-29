@@ -20,4 +20,8 @@ public sealed class JwtOptions
 
     [Range(1, 60)]
     public int AccessTokenMinutes { get; init; } = 15;
+
+    /// <summary>How long a refresh token ("pass") works. Each use gives a new one with a fresh 7 days.</summary>
+    [Range(1, 90)]
+    public int RefreshTokenDays { get; init; } = 7;
 }

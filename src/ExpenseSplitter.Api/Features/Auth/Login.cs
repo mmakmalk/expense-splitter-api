@@ -7,20 +7,23 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ExpenseSplitter.Api.Features.Auth;
 
-/// <summary>POST /auth/login: email + password → access token (JWT, 15 min).</summary>
+/// <summary>POST /auth/login: email + password → access token (15 min) + refresh token (7 days).</summary>
 public static class Login
 {
     public sealed record Request(
         [property: Required, MaxLength(User.EmailMaxLength)] string Email,
         [property: Required, MaxLength(Register.PasswordMaxLength)] string Password);
 
-    public sealed record Response(string AccessToken, DateTimeOffset AccessTokenExpiresAt, string TokenType = "Bearer");
-
     public static void Map(IEndpointRouteBuilder group) =>
         group.MapPost("/login", HandleAsync).AllowAnonymous();
 
-    public static async Task<Results<Ok<Response>, ProblemHttpResult>> HandleAsync(
-        Request request, AppDbContext db, PasswordHashing passwords, AccessTokenIssuer tokens, CancellationToken ct)
+    public static async Task<Results<Ok<TokenResponse>, ProblemHttpResult>> HandleAsync(
+        Request request,
+        AppDbContext db,
+        PasswordHashing passwords,
+        AccessTokenIssuer accessTokens,
+        RefreshTokenIssuer refreshTokens,
+        CancellationToken ct)
     {
         var email = User.NormalizeEmail(request.Email);
         var user = await db.Users.SingleOrDefaultAsync(u => u.Email == email, ct);
@@ -40,11 +43,13 @@ public static class Login
         if (check == PasswordCheck.CorrectButRehashNeeded)
         {
             user.ReplacePasswordHash(passwords.Hash(request.Password));
-            await db.SaveChangesAsync(ct);
         }
 
-        var token = tokens.Create(user);
-        return TypedResults.Ok(new Response(token.Token, token.ExpiresAt));
+        // Every login starts a new token family (one per device/session).
+        var tokens = TokenPair.Issue(user, Guid.CreateVersion7(), accessTokens, refreshTokens, db);
+        await db.SaveChangesAsync(ct);
+
+        return TypedResults.Ok(tokens);
     }
 
     // Same answer for "no such email" and "wrong password": don't reveal which accounts exist.

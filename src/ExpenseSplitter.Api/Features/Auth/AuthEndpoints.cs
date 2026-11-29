@@ -12,6 +12,8 @@ public static class AuthEndpoints
 
         Register.Map(group);
         Login.Map(group);
+        Refresh.Map(group);
+        Logout.Map(group);
         GetMe.Map(group);
 
         return app;

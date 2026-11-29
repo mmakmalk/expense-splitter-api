@@ -24,6 +24,10 @@ curl -X POST localhost:5080/auth/register -H "Content-Type: application/json" \
 curl -X POST localhost:5080/auth/login -H "Content-Type: application/json" \
   -d '{"email":"ania@example.pl","password":"correct-horse-battery"}'      # → { "accessToken": "..." }
 curl localhost:5080/auth/me -H "Authorization: Bearer <accessToken>"
+# po 15 min: nowa para tokenów bez hasła
+curl -X POST localhost:5080/auth/refresh -H "Content-Type: application/json" -d '{"refreshToken":"<refreshToken>"}'
+# wylogowanie
+curl -X POST localhost:5080/auth/logout -H "Content-Type: application/json" -d '{"refreshToken":"<refreshToken>"}'
 ```
 
 ### Samo API, bez Dockera

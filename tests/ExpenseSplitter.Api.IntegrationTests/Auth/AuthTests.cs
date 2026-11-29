@@ -179,7 +179,7 @@ public class AuthTests(ApiFactory api) : IntegrationTest(api)
     {
         var response = await Client.PostAsJsonAsync("/auth/login", new { email, password });
         response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<Login.Response>())!.AccessToken;
+        return (await response.Content.ReadFromJsonAsync<TokenResponse>())!.AccessToken;
     }
 
     private Task<HttpResponseMessage> GetMeAsync(string token)
