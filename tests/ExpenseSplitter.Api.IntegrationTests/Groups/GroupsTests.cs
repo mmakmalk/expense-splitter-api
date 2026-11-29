@@ -2,7 +2,11 @@ using System.Net;
 using System.Net.Http.Json;
 using ExpenseSplitter.Api.Features.Groups;
 using ExpenseSplitter.Api.IntegrationTests.Infrastructure;
+using ExpenseSplitter.Api.Infrastructure.Persistence;
+using ExpenseSplitter.Domain.Groups;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ExpenseSplitter.Api.IntegrationTests.Groups;
 
@@ -33,13 +37,27 @@ public class GroupsTests(ApiFactory api) : IntegrationTest(api)
         var ania = await CreateUserAndLoginAsync("ania@example.pl");
 
         var empty = await SendAsync(HttpMethod.Post, "/groups", ania, new { name = "" });
-        var tooLong = await SendAsync(HttpMethod.Post, "/groups", ania, new { name = new string('x', 101) });
+        var tooLong = await SendAsync(HttpMethod.Post, "/groups", ania, new { name = new string('x', Group.NameMaxLength + 1) });
         var onlySpaces = await SendAsync(HttpMethod.Post, "/groups", ania, new { name = "   " });
 
         Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
         Assert.Contains("Name", (await empty.Content.ReadFromJsonAsync<ValidationProblemDetails>())!.Errors.Keys, StringComparer.OrdinalIgnoreCase);
         Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, onlySpaces.StatusCode);
+    }
+
+    [Fact]
+    public async Task Create_group_with_valid_token_of_a_deleted_account_returns_401_not_500()
+    {
+        var ania = await CreateUserAndLoginAsync("ania@example.pl");
+        await using (var scope = Api.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.ExecuteSqlRawAsync("DELETE FROM users");
+        }
+
+        var response = await SendAsync(HttpMethod.Post, "/groups", ania, new { name = "Wyjazd" });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact]
@@ -102,8 +120,8 @@ public class GroupsTests(ApiFactory api) : IntegrationTest(api)
         var byAnia = await SendAsync(HttpMethod.Post, $"/groups/{group.Id}/members", ania, new { email = "Bartek@Example.pl" });
         var byBartek = await SendAsync(HttpMethod.Post, $"/groups/{group.Id}/members", bartek, new { email = "celina@example.pl" });
 
-        Assert.Equal(HttpStatusCode.Created, byAnia.StatusCode);
-        Assert.Equal(HttpStatusCode.Created, byBartek.StatusCode); // all members are equal (decision 10A)
+        Assert.Equal(HttpStatusCode.OK, byAnia.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, byBartek.StatusCode); // all members are equal (decision 10A)
         var details = (await byBartek.Content.ReadFromJsonAsync<GroupDetails>())!;
         Assert.Equal(["ania", "bartek", "celina"], details.Members.Select(m => m.DisplayName).Order());
     }

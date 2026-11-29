@@ -25,6 +25,7 @@ public static class ListMyGroups
         var groups = await db.Groups.AsNoTracking()
             .Where(g => g.Members.Any(m => m.UserId == userId))
             .OrderByDescending(g => g.CreatedAt)
+            .ThenByDescending(g => g.Id) // UUID v7 is time-ordered: a stable order for groups created in the same instant
             .Select(g => new Item(g.Id, g.Name, g.Members.Count, g.CreatedAt))
             .ToListAsync(ct);
 

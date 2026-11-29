@@ -4,6 +4,8 @@ using ExpenseSplitter.Api.Infrastructure.Auth;
 using ExpenseSplitter.Api.Infrastructure.Persistence;
 using ExpenseSplitter.Domain.Groups;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace ExpenseSplitter.Api.Features.Groups;
 
@@ -35,9 +37,19 @@ public static class CreateGroup
         }
 
         db.Groups.Add(created);
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
+        {
+            // Valid token, but the account behind it no longer exists.
+            return GroupQueries.InvalidToken();
+        }
 
         var details = await GroupQueries.LoadForMemberAsync(db, created.Id, userId, ct);
-        return TypedResults.Created($"/groups/{created.Id}", details!);
+        return details is null
+            ? GroupQueries.NotFound() // deleted again in the same instant
+            : TypedResults.Created($"/groups/{created.Id}", details);
     }
 }

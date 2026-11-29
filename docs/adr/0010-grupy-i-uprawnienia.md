@@ -24,6 +24,14 @@ Grupa (np. „Wyjazd w góry”) zbiera ludzi, między których dzielimy wydatki
 - Baza pilnuje „raz w grupie” kluczem głównym `(group_id, user_id)`. Usunięcie grupy kasuje jej członkostwa (kaskada).
 - Konta twórcy nie da się usunąć, dopóki istnieje jego grupa (`ON DELETE RESTRICT`). Usuwania kont jeszcze nie ma.
 
+## Znane ryzyko
+Każdy członek może dodać do swojej grupy **dowolną** osobę z kontem, bez jej zgody, a ta osoba nie ma jeszcze jak wyjść. Obcy znający czyjś e-mail może więc „zaśmiecić” mu listę grup i pokazać jego e-mail członkom swojej grupy. To konsekwencja decyzji 9A/10A (bez zaproszeń). Naprawi to endpoint „opuść grupę” albo zaproszenia z akceptacją. Do rozważenia przed wersją 1.0.
+
+## Odpowiedzi
+- `POST /groups` → 201 + `Location: /groups/{id}`.
+- `POST /groups/{id}/members` → **200** (grupa już istniała, tylko się zmieniła) z aktualną listą członków.
+- Grupa usunięta w trakcie dodawania członka → 404. Bilet ważny, ale konto już nie istnieje → 401.
+
 ## Konsekwencje
 - Adresy: `POST /groups`, `GET /groups`, `GET /groups/{id}`, `POST /groups/{id}/members`, `DELETE /groups/{id}`.
 - Na razie nie ma wychodzenia z grupy ani usuwania członków. Wrócimy do tego przy wydatkach, bo usunięcie osoby z wydatkami wymaga przemyślenia rozliczeń.

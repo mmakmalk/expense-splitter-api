@@ -21,7 +21,7 @@ public static class AddMember
     public static void Map(IEndpointRouteBuilder group) =>
         group.MapPost("/{id:guid}/members", HandleAsync).RequireAuthorization();
 
-    public static async Task<Results<Created<GroupDetails>, ProblemHttpResult>> HandleAsync(
+    public static async Task<Results<Ok<GroupDetails>, ProblemHttpResult>> HandleAsync(
         Guid id, Request request, ClaimsPrincipal principal, AppDbContext db, TimeProvider time, CancellationToken ct)
     {
         if (principal.GetUserId() is not { } userId)
@@ -57,9 +57,14 @@ public static class AddMember
         {
             return AlreadyMember(); // someone added the same person a moment earlier
         }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
+        {
+            return GroupQueries.NotFound(); // the group was deleted a moment earlier
+        }
 
+        // 200, not 201: the group already existed, we only changed it.
         var details = await GroupQueries.LoadForMemberAsync(db, id, userId, ct);
-        return TypedResults.Created($"/groups/{id}", details!);
+        return details is null ? GroupQueries.NotFound() : TypedResults.Ok(details);
     }
 
     private static ProblemHttpResult AlreadyMember() =>
