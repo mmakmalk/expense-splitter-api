@@ -95,17 +95,27 @@ public class SettlementsTests(ApiFactory api) : IntegrationTest(api)
     }
 
     [Fact]
-    public async Task Only_the_recorder_can_delete_and_balances_go_back()
+    public async Task Receiver_can_delete_a_fake_repayment_and_the_debt_comes_back()
     {
         await GivenBoardExampleAsync();
-        var created = (await (await RecordAsync(_celina, _celinaId, _aniaId, 150m)).Content.ReadFromJsonAsync<SettlementDetails>())!;
-        var url = $"/groups/{_groupId}/settlements/{created.Id}";
+        // Celina claims she paid, but she didn't.
+        var fake = (await (await RecordAsync(_celina, _celinaId, _aniaId, 150m)).Content.ReadFromJsonAsync<SettlementDetails>())!;
+        var url = $"/groups/{_groupId}/settlements/{fake.Id}";
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Delete, url, _ania)).StatusCode); // receiver, but not the recorder
-        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(HttpMethod.Delete, url, _celina)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(HttpMethod.Delete, url, _celina)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Delete, url, _bartek)).StatusCode); // not involved
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(HttpMethod.Delete, url, _ania)).StatusCode);   // decision 18A
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(HttpMethod.Delete, url, _ania)).StatusCode);
 
         Assert.Equal(-150m, (await GetBalancesAsync(_ania)).Balances.Single(b => b.UserId == _celinaId).Net);
+    }
+
+    [Fact]
+    public async Task Recorder_can_delete_their_own_mistake()
+    {
+        await GivenBoardExampleAsync();
+        var mistake = (await (await RecordAsync(_celina, _celinaId, _aniaId, 1500m)).Content.ReadFromJsonAsync<SettlementDetails>())!;
+
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(HttpMethod.Delete, $"/groups/{_groupId}/settlements/{mistake.Id}", _celina)).StatusCode);
     }
 
     [Fact]

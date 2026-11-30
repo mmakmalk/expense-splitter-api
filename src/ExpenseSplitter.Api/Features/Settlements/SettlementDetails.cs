@@ -20,8 +20,8 @@ internal static class SettlementProblems
     public static ProblemHttpResult NotAParty() =>
         TypedResults.Problem("You can only record a repayment you made or received.", statusCode: StatusCodes.Status403Forbidden, title: "Not allowed");
 
-    public static ProblemHttpResult NotTheRecorder() =>
-        TypedResults.Problem("Only the person who recorded the repayment can delete it.", statusCode: StatusCodes.Status403Forbidden, title: "Not allowed");
+    public static ProblemHttpResult NotAPartyToDelete() =>
+        TypedResults.Problem("Only the person who paid or the person who received can delete a repayment.", statusCode: StatusCodes.Status403Forbidden, title: "Not allowed");
 
     public static ProblemHttpResult Invalid(string detail) =>
         TypedResults.Problem(detail, statusCode: StatusCodes.Status400BadRequest, title: "Invalid repayment");

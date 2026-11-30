@@ -69,7 +69,7 @@ curl localhost:5080/groups/<groupId>/balances -H "$T"
 # Celina oddała Ani 150 zł (zapisuje Celina albo Ania) → salda wracają do zera
 curl -X POST localhost:5080/groups/<groupId>/settlements -H "$T" -H "$J" -d '{"fromUserId":"<celina>","toUserId":"<ania>","amount":150.00}'
 curl localhost:5080/groups/<groupId>/settlements -H "$T"           # historia spłat
-curl -X DELETE localhost:5080/groups/<groupId>/settlements/<id> -H "$T"   # pomyłka: tylko ten, kto zapisał
+curl -X DELETE localhost:5080/groups/<groupId>/settlements/<id> -H "$T"   # pomyłka albo fałszywa spłata: usuwa oddający lub odbiorca
 ```
 
 ### Samo API, bez Dockera
