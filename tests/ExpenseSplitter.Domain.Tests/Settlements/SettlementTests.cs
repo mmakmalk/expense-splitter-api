@@ -32,7 +32,7 @@ public class SettlementTests
         Assert.True(Settlement.CanBeRecordedBy(Celina, Celina, Ania));
         Assert.True(Settlement.CanBeRecordedBy(Ania, Celina, Ania));
         Assert.False(Settlement.CanBeRecordedBy(Bartek, Celina, Ania));
-        Assert.Throws<InvalidOperationException>(() => Settlement.Record(Guid.NewGuid(), Members, Bartek, Celina, Ania, Pln(100), Now));
+        Assert.Throws<SettlementNotAllowedException>(() => Settlement.Record(Guid.NewGuid(), Members, Bartek, Celina, Ania, Pln(100), Now));
     }
 
     [Fact]

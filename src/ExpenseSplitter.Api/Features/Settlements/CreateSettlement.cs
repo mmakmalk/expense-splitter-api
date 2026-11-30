@@ -40,11 +40,6 @@ public static class CreateSettlement
 
         var from = request.FromUserId!.Value;
         var to = request.ToUserId!.Value;
-        if (!Settlement.CanBeRecordedBy(userId, from, to))
-        {
-            return SettlementProblems.NotAParty();
-        }
-
         if (ApiAmount.ToMinor(request.Amount!.Value) is not { } amountMinor)
         {
             return SettlementProblems.Invalid("Amount must have at most 2 decimal places and be at most 100 000 000.00.");
@@ -60,6 +55,11 @@ public static class CreateSettlement
         {
             return SettlementProblems.Invalid(e.Message);
         }
+        catch (SettlementNotAllowedException)
+        {
+            // Domain checks this after the data rules: bad data is 400 even from someone else.
+            return SettlementProblems.NotAParty();
+        }
 
         db.Settlements.Add(settlement);
         try
@@ -74,6 +74,7 @@ public static class CreateSettlement
             return ExpenseQueries.GroupNotFound(); // the group was deleted a moment earlier
         }
 
-        return TypedResults.Created($"/groups/{groupId}/settlements/{settlement.Id}", SettlementDetails.From(settlement));
+        // There is no "get one repayment" address: point at the list, where it now appears.
+        return TypedResults.Created($"/groups/{groupId}/settlements", SettlementDetails.From(settlement));
     }
 }

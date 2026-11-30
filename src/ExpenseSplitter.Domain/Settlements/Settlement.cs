@@ -6,6 +6,9 @@ namespace ExpenseSplitter.Domain.Settlements;
 /// <summary>A repayment breaks a business rule (e.g. to yourself). The API turns it into 400.</summary>
 public sealed class SettlementRuleException(string message) : Exception(message);
 
+/// <summary>The caller is not allowed to record this repayment (not the giver or the receiver). The API turns it into 403.</summary>
+public sealed class SettlementNotAllowedException(string message) : Exception(message);
+
 /// <summary>
 /// "Celina gave Ania 150.00 PLN." Moves balances back towards zero: the sender's balance goes up,
 /// the receiver's goes down. Recorded by one of the two people involved.
@@ -63,7 +66,8 @@ public sealed class Settlement
 
         if (!IsParty(recordedByUserId, fromUserId, toUserId))
         {
-            throw new InvalidOperationException("Only the person who paid or received can record it. Check CanBeRecordedBy first.");
+            // Checked LAST: invalid data is a 400 even when sent by someone else.
+            throw new SettlementNotAllowedException("Only the person who paid or received can record a repayment.");
         }
 
         var nowUtc = now.ToStoragePrecision();

@@ -33,3 +33,5 @@ Z wydatków trzeba policzyć, kto komu ile oddaje. Przykład: Ania zapłaciła 3
 - Reguły w `Domain/Settlements/Settlement`: dwie różne osoby, obie w grupie, kwota 0,01–100 000 000, waluta grupy. Baza dodatkowo pilnuje `amount_minor > 0` i `from_user_id <> to_user_id`.
 - Usunięcie grupy usuwa jej spłaty (tak jak wydatki). Kont uczestników nie da się usunąć (`RESTRICT`).
 - Spłat się nie edytuje: pomyłkę usuwa się i zapisuje od nowa.
+- Kolejność sprawdzania: najpierw poprawność danych (400), na końcu „czy wolno” (403).
+- **Znane ograniczenia:** (1) wysłanie tego samego zapisu dwa razy (podwójne kliknięcie, ponowienie po zerwanym połączeniu) zapisze spłatę dwa razy, bo nie ma klucza idempotencji. Pomyłkę trzeba usunąć. (2) Lista spłat nie jest stronicowana; przy bardzo długiej historii do rozważenia.
