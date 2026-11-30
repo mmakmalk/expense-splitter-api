@@ -12,31 +12,43 @@ public sealed record SettlementPlan(IReadOnlyList<Balance> Balances, IReadOnlyLi
 
 /// <summary>
 /// Who owes whom (decision 16B, ADR-0013):
-/// 1. balance = what the person paid − what they used (their shares) [+ repayments, step 7b];
+/// 1. balance = what the person paid − what they used (their shares)
+///              + repayments they gave − repayments they received (step 7b, decision 17A);
 /// 2. repeatedly the person who owes the most pays the person who is owed the most, until everyone is at zero.
 /// Gives at most (people − 1) transfers. Not always the mathematical minimum (that problem is NP-hard),
 /// but simple, predictable and easy to check.
 /// </summary>
 public static class BalanceCalculator
 {
+    private static readonly IReadOnlyDictionary<Guid, long> None = new Dictionary<Guid, long>();
+
     /// <param name="people">Everyone to show, in display order (people with no expenses get 0).</param>
-    /// <param name="paidMinor">Per person: total grosze they paid.</param>
+    /// <param name="paidMinor">Per person: total grosze of expenses they paid.</param>
     /// <param name="owedMinor">Per person: total grosze of their shares.</param>
+    /// <param name="sentMinor">Per person: total grosze of repayments they gave.</param>
+    /// <param name="receivedMinor">Per person: total grosze of repayments they received.</param>
     public static SettlementPlan Calculate(
         IReadOnlyList<Guid> people,
         IReadOnlyDictionary<Guid, long> paidMinor,
         IReadOnlyDictionary<Guid, long> owedMinor,
-        Currency currency)
+        Currency currency,
+        IReadOnlyDictionary<Guid, long>? sentMinor = null,
+        IReadOnlyDictionary<Guid, long>? receivedMinor = null)
     {
+        sentMinor ??= None;
+        receivedMinor ??= None;
+
         // Anyone who appears in the totals is included, even if missing from `people`.
         var everyone = people
-            .Concat(paidMinor.Keys).Concat(owedMinor.Keys)
+            .Concat(paidMinor.Keys).Concat(owedMinor.Keys).Concat(sentMinor.Keys).Concat(receivedMinor.Keys)
             .Distinct()
             .ToList();
 
         var net = everyone.ToDictionary(
             id => id,
-            id => checked(paidMinor.GetValueOrDefault(id) - owedMinor.GetValueOrDefault(id)));
+            id => checked(
+                paidMinor.GetValueOrDefault(id) - owedMinor.GetValueOrDefault(id)
+                + sentMinor.GetValueOrDefault(id) - receivedMinor.GetValueOrDefault(id)));
 
         if (net.Values.Sum() != 0)
         {

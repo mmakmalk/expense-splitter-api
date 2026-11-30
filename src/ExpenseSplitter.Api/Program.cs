@@ -4,6 +4,7 @@ using ExpenseSplitter.Api.Features.Auth;
 using ExpenseSplitter.Api.Features.Balances;
 using ExpenseSplitter.Api.Features.Expenses;
 using ExpenseSplitter.Api.Features.Groups;
+using ExpenseSplitter.Api.Features.Settlements;
 using ExpenseSplitter.Api.Infrastructure.Auth;
 using ExpenseSplitter.Api.Infrastructure.Persistence;
 
@@ -45,6 +46,7 @@ app.MapAuthEndpoints();
 app.MapGroupsEndpoints();
 app.MapExpensesEndpoints();
 app.MapBalancesEndpoints();
+app.MapSettlementsEndpoints();
 
 app.Run();
 
