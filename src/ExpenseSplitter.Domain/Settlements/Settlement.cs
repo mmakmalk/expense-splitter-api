@@ -27,7 +27,7 @@ public sealed class Settlement
 
     public string CurrencyCode { get; private set; }
 
-    /// <summary>Only this person may delete the record (same rule as expenses, decision 14A).</summary>
+    /// <summary>Who wrote the record down (the giver or the receiver).</summary>
     public Guid RecordedByUserId { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
@@ -77,7 +77,11 @@ public sealed class Settlement
     /// <summary>Decision 17A: only the person who gives or the person who receives records a repayment.</summary>
     public static bool CanBeRecordedBy(Guid userId, Guid fromUserId, Guid toUserId) => IsParty(userId, fromUserId, toUserId);
 
-    public bool CanBeDeletedBy(Guid userId) => userId == RecordedByUserId;
+    /// <summary>
+    /// Decision 18A: BOTH people in the repayment may delete it, so a receiver can undo a fake
+    /// "I paid you" recorded by the other side. Nobody else can.
+    /// </summary>
+    public bool CanBeDeletedBy(Guid userId) => IsParty(userId, FromUserId, ToUserId);
 
     private static bool IsParty(Guid userId, Guid fromUserId, Guid toUserId) => userId == fromUserId || userId == toUserId;
 }

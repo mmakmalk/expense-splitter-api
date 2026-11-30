@@ -23,7 +23,8 @@ public class SettlementTests
 
         Assert.Equal((Celina, Ania, 15000L, Celina), (s.FromUserId, s.ToUserId, s.AmountMinor, s.RecordedByUserId));
         Assert.True(s.CanBeDeletedBy(Celina));
-        Assert.False(s.CanBeDeletedBy(Ania));
+        Assert.True(s.CanBeDeletedBy(Ania));   // decision 18A: the receiver can undo a fake one
+        Assert.False(s.CanBeDeletedBy(Bartek)); // not involved
     }
 
     [Fact]
