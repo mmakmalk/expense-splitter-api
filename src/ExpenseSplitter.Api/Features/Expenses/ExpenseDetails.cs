@@ -72,6 +72,9 @@ internal static class ExpenseQueries
     public static ProblemHttpResult ExpenseNotFound() =>
         TypedResults.Problem("There is no such expense in this group.", statusCode: StatusCodes.Status404NotFound, title: "Expense not found");
 
+    public static ProblemHttpResult NotTheAuthor() =>
+        TypedResults.Problem("Only the person who added the expense can change or delete it.", statusCode: StatusCodes.Status403Forbidden, title: "Not allowed");
+
     public static ProblemHttpResult InvalidToken() =>
         TypedResults.Problem("The token is not valid.", statusCode: StatusCodes.Status401Unauthorized, title: "Unauthorized");
 

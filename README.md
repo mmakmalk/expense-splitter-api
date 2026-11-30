@@ -53,6 +53,8 @@ curl -X POST localhost:5080/groups/<groupId>/expenses -H "$T" -H "$J" -d '{
 # inne sposoby: "exact" (participants[].amount), "percent" (participants[].weight, suma 100), "shares" (participants[].weight)
 curl localhost:5080/groups/<groupId>/expenses -H "$T"            # wszystkie, od najnowszego
 curl localhost:5080/groups/<groupId>/expenses/<id> -H "$T"
+curl -X PUT localhost:5080/groups/<groupId>/expenses/<id> -H "$T" -H "$J" -d '{ ...jak przy dodawaniu... }'   # tylko autor
+curl -X DELETE localhost:5080/groups/<groupId>/expenses/<id> -H "$T"                                # tylko autor
 ```
 
 ### Samo API, bez Dockera

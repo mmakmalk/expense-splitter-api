@@ -145,6 +145,57 @@ public class ExpenseTests
             Expense.Create(Guid.NewGuid(), Members, Ania, description, Pln(100), Ania, SplitMethod.Equal, [new(Ania)], Now));
     }
 
+    // ---------- changing an expense (step 6c) ----------
+
+    [Fact]
+    public void Update_replaces_amount_split_and_people_and_records_the_time()
+    {
+        var expense = Create(10000, SplitMethod.Equal, new(Ania), new(Bartek), new(Celina));
+        var later = Now.AddHours(1);
+
+        expense.Update(Ania, Members, "Pizza + napoje", Pln(9000), Bartek, SplitMethod.Shares,
+            [new(Celina, Weight: 2), new(Ania, Weight: 1)], later);
+
+        Assert.Equal("Pizza + napoje", expense.Description);
+        Assert.Equal(9000, expense.AmountMinor);
+        Assert.Equal(Bartek, expense.PaidByUserId);
+        Assert.Equal([Celina, Ania], expense.Shares.Select(s => s.UserId)); // Bartek dropped, order changed
+        Assert.Equal([6000, 3000], Shares(expense));
+        Assert.Equal(later, expense.UpdatedAt);
+        Assert.Equal(Now, expense.CreatedAt);
+    }
+
+    [Fact]
+    public void Update_by_someone_else_is_refused()
+    {
+        var expense = Create(100, SplitMethod.Equal, new SplitParticipant(Ania));
+
+        Assert.Throws<InvalidOperationException>(() =>
+            expense.Update(Bartek, Members, "X", Pln(100), Ania, SplitMethod.Equal, [new(Ania)], Now));
+    }
+
+    [Fact]
+    public void Update_cannot_change_the_currency()
+    {
+        var expense = Create(100, SplitMethod.Equal, new SplitParticipant(Ania));
+
+        Assert.Throws<ExpenseRuleException>(() =>
+            expense.Update(Ania, Members, "X", Money.FromMinor(100, Currency.Of("EUR")), Ania, SplitMethod.Equal, [new(Ania)], Now));
+    }
+
+    [Fact]
+    public void Invalid_update_leaves_the_expense_unchanged()
+    {
+        var expense = Create(10000, SplitMethod.Equal, new(Ania), new(Bartek));
+
+        Assert.Throws<ExpenseRuleException>(() =>
+            expense.Update(Ania, Members, "X", Pln(10000), Ania, SplitMethod.Percent, [new(Ania, Weight: 10)], Now));
+
+        Assert.Equal("Pizza", expense.Description);
+        Assert.Equal([5000, 5000], Shares(expense));
+        Assert.Null(expense.UpdatedAt);
+    }
+
     [Fact]
     public void Only_the_author_can_change_it()
     {

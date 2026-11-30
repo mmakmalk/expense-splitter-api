@@ -10,6 +10,8 @@ public static class ExpensesEndpoints
         CreateExpense.Map(group);
         ListExpenses.Map(group);
         GetExpense.Map(group);
+        UpdateExpense.Map(group);
+        DeleteExpense.Map(group);
 
         return app;
     }

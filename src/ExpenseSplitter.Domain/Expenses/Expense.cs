@@ -72,7 +72,7 @@ public sealed class Expense
             throw new ExpenseRuleException("Only group members can add expenses.");
         }
 
-        var nowUtc = now.ToUniversalTime();
+        var nowUtc = now.ToStoragePrecision();
         var expense = new Expense(Guid.CreateVersion7(nowUtc), groupId, createdByUserId, nowUtc);
         expense.Apply(groupMemberIds, description, amount, paidByUserId, method, participants);
         return expense;
@@ -115,11 +115,51 @@ public sealed class Expense
         // A weight only means something for Percent/Shares: don't store a value that played no part.
         var keepsWeight = method is SplitMethod.Percent or SplitMethod.Shares;
 
-        _shares.Clear();
+        // Update shares IN PLACE: keep rows for people who stay, remove the rest, add newcomers.
+        // (Removing and re-adding a row with the same key in one save confuses EF Core.)
+        var newUserIds = shares.Select(s => s.Participant.UserId).ToHashSet();
+        _shares.RemoveAll(s => !newUserIds.Contains(s.UserId));
         for (var i = 0; i < shares.Count; i++)
         {
             var (participant, share) = shares[i];
-            _shares.Add(new ExpenseShare(Id, participant.UserId, i, share.Minor, keepsWeight ? participant.Weight : null));
+            var weight = keepsWeight ? participant.Weight : null;
+            var existing = _shares.Find(s => s.UserId == participant.UserId);
+            if (existing is null)
+            {
+                _shares.Add(new ExpenseShare(Id, participant.UserId, i, share.Minor, weight));
+            }
+            else
+            {
+                existing.Change(i, share.Minor, weight);
+            }
         }
+    }
+
+    /// <summary>
+    /// Replaces everything about the expense (decision 14A: only its author may do this).
+    /// The currency can't change: it is always the group's currency.
+    /// </summary>
+    public void Update(
+        Guid changedByUserId,
+        IReadOnlySet<Guid> groupMemberIds,
+        string description,
+        Money amount,
+        Guid paidByUserId,
+        SplitMethod method,
+        IReadOnlyList<SplitParticipant> participants,
+        DateTimeOffset now)
+    {
+        if (!CanBeChangedBy(changedByUserId))
+        {
+            throw new InvalidOperationException("Only the author can change an expense. Check CanBeChangedBy first.");
+        }
+
+        if (amount.Currency.Code != CurrencyCode)
+        {
+            throw new ExpenseRuleException($"The expense is in {CurrencyCode}; the currency can't be changed.");
+        }
+
+        Apply(groupMemberIds, description, amount, paidByUserId, method, participants);
+        UpdatedAt = now.ToStoragePrecision();
     }
 }
