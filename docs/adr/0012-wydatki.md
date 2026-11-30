@@ -23,7 +23,7 @@ Członek grupy dodaje wydatek („Ania zapłaciła 120 zł za pizzę dla 3 osób
 
 Szczegóły: `version` to PostgreSQL `xmin` (`Expense.Version`). Brak `version` w `PUT` → 400. Wersja jest sprawdzana dwa razy: od razu w handlerze i jeszcze raz w samym `UPDATE` (`OriginalValue`), więc zapis, który wciśnie się pomiędzy, też dostanie 409. Przy `POST` pole jest ignorowane.
 
-## Ustalone bez osobnej decyzji (do akceptacji)
+## Ustalone bez osobnej decyzji (zaakceptowane przez właściciela 2026-11-30)
 - **Usunięcie grupy usuwa jej wydatki** (kaskada w bazie). Grupę może usunąć tylko twórca (ADR-0010). Alternatywa: blokować usuwanie grupy z wydatkami.
 - Dodać wydatek może każdy członek (wszyscy równi, ADR-0010), także za kogoś innego (płacący ≠ autor).
 - Kwoty w API to liczby dziesiętne z maksymalnie 2 miejscami po przecinku (`120.50`). W środku są grosze (ADR-0011). Więcej miejsc → 400.

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ExpenseSplitter.Api.Features.Auth;
+using ExpenseSplitter.Api.Features.Balances;
 using ExpenseSplitter.Api.Features.Expenses;
 using ExpenseSplitter.Api.Features.Groups;
 using ExpenseSplitter.Api.Infrastructure.Auth;
@@ -43,6 +44,7 @@ app.MapHealthChecks("/health");
 app.MapAuthEndpoints();
 app.MapGroupsEndpoints();
 app.MapExpensesEndpoints();
+app.MapBalancesEndpoints();
 
 app.Run();
 

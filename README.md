@@ -57,6 +57,16 @@ curl -X PUT localhost:5080/groups/<groupId>/expenses/<id> -H "$T" -H "$J" -d '{ 
 curl -X DELETE localhost:5080/groups/<groupId>/expenses/<id> -H "$T"                                # tylko autor
 ```
 
+### Przykład: kto komu ile oddaje
+```bash
+curl localhost:5080/groups/<groupId>/balances -H "$T"
+# → { "currency": "PLN",
+#     "balances":  [ {"userId":"<ania>","displayName":"Ania","net":150.00}, {"userId":"<bartek>","displayName":"Bartek","net":0},
+#                    {"userId":"<celina>","displayName":"Celina","net":-150.00} ],
+#     "transfers": [ {"fromUserId":"<celina>","fromDisplayName":"Celina","toUserId":"<ania>","toDisplayName":"Ania","amount":150.00} ] }
+# Osoby rozpoznawaj po userId: imiona (displayName) mogą się powtarzać.
+```
+
 ### Samo API, bez Dockera
 Uruchom samą bazę i raz podaj aplikacji jej adres jako lokalny sekret (nie trafia do gita):
 ```bash

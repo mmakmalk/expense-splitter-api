@@ -1,0 +1,27 @@
+# ADR-0013: Rozliczenia: salda, najmniej przelewów i zapis spłat
+
+- **Data:** 2026-11-30
+- **Status:** Zaakceptowana (16B w kroku 7a, 17A w kroku 7b)
+
+## Kontekst
+Z wydatków trzeba policzyć, kto komu ile oddaje. Przykład: Ania zapłaciła 300 zł (hotel), Bartek 150 zł (jedzenie), oba wydatki po równo na 3 osoby.
+
+## Decyzja 16: jak pokazać, kto komu ile oddaje
+1. Każdy dług osobno: w przykładzie 4 przelewy.
+2. **Saldo każdej osoby + najmniej przelewów:** w przykładzie Ania +150, Bartek 0, Celina −150, czyli 1 przelew (Celina → Ania 150). ← **wybrane**
+3. Tylko saldo, bez propozycji przelewów.
+
+## Decyzja 17: jak zapisać, że ktoś oddał pieniądze
+1. **Osobny zapis spłaty** („Celina oddała Ani 150 zł”), który przesuwa salda do zera. ← **wybrane** (krok 7b)
+2. Spłata jako zwykły wydatek.
+3. Bez zapisu spłat.
+
+## Jak liczymy (krok 7a)
+- **Saldo** = suma zapłaconych wydatków − suma swoich udziałów (w groszach, ADR-0011). Suma sald w grupie zawsze wynosi 0. Jeśli nie, dane są uszkodzone i `BalanceCalculator` rzuca wyjątek.
+- **Przelewy (algorytm zachłanny):** w kółko osoba z największym minusem oddaje osobie z największym plusem, aż wszyscy są na zero. Remisy rozstrzyga id, więc wynik jest zawsze ten sam.
+  - Najwyżej (liczba osób − 1) przelewów.
+  - Nie zawsze daje matematyczne minimum (to problem NP-trudny), ale jest prosty i przewidywalny.
+  - Test na 500 losowych grupach sprawdza, że po przelewach wszyscy mają 0.
+- Logika jest w `Domain/Balances/BalanceCalculator`. Sumy liczy baza (`GROUP BY`) w jednej transakcji `REPEATABLE READ`, żeby wszystkie odczyty pochodziły z tej samej chwili.
+- `GET /groups/{groupId}/balances` → `{ currency, balances[{userId, displayName, net}], transfers[{from…, to…, amount}] }`. Tylko członkowie, obcy → 404.
+- Osoby bez wydatków są pokazane z saldem 0, w kolejności dołączenia do grupy.
