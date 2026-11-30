@@ -23,4 +23,11 @@ public sealed class ExpenseShare
         AmountMinor = amountMinor;
         Weight = weight;
     }
+
+    internal void Change(int position, long amountMinor, int? weight)
+    {
+        Position = position;
+        AmountMinor = amountMinor;
+        Weight = weight;
+    }
 }

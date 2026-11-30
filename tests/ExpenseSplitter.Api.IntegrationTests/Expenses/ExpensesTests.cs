@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using ExpenseSplitter.Api.Features.Expenses;
 using ExpenseSplitter.Api.Features.Groups;
 using ExpenseSplitter.Api.IntegrationTests.Infrastructure;
+using ExpenseSplitter.Domain;
 using ExpenseSplitter.Domain.Expenses;
 using Microsoft.AspNetCore.Mvc;
 
@@ -271,6 +272,153 @@ public class ExpensesTests(ApiFactory api) : IntegrationTest(api)
         Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(HttpMethod.Get, $"/groups/{_trip.Id}/expenses", _ania)).StatusCode);
     }
 
+    // ---------- PUT /groups/{groupId}/expenses/{id} (step 6c) ----------
+
+    [Fact]
+    public async Task Author_can_change_amount_payer_and_split()
+    {
+        await GivenTripWithAniaBartekCelinaAsync();
+        var created = await ReadAsync(await AddExpenseAsync(_ania, EqualExpense(10m, _aniaId, _aniaId)));
+        Api.Time.Advance(TimeSpan.FromMinutes(5));
+
+        var response = await SendAsync(HttpMethod.Put, $"/groups/{_trip.Id}/expenses/{created.Id}", _ania, new
+        {
+            description = "Kawa i ciastko", amount = 30m, paidByUserId = _bartekId, splitMethod = "shares", version = created.Version,
+            participants = new object[] { new { userId = _celinaId, weight = 2 }, new { userId = _bartekId, weight = 1 } },
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var changed = (await response.Content.ReadFromJsonAsync<ExpenseDetails>(Json))!;
+        Assert.Equal("Kawa i ciastko", changed.Description);
+        Assert.Equal(_bartekId, changed.PaidByUserId);
+        Assert.Equal([_celinaId, _bartekId], changed.Shares.Select(s => s.UserId));
+        Assert.Equal([20m, 10m], changed.Shares.Select(s => s.Amount));
+        Assert.Equal(created.CreatedAt, changed.CreatedAt);
+        Assert.Equal(Api.Time.GetUtcNow().ToStoragePrecision(), changed.UpdatedAt);
+
+        // The change is really stored, not only returned.
+        var reloaded = (await (await SendAsync(HttpMethod.Get, $"/groups/{_trip.Id}/expenses/{created.Id}", _bartek)).Content.ReadFromJsonAsync<ExpenseDetails>(Json))!;
+        Assert.Equal(changed.Shares, reloaded.Shares);
+    }
+
+    [Fact]
+    public async Task Other_member_cannot_change_or_delete_and_outsider_gets_404()
+    {
+        await GivenTripWithAniaBartekCelinaAsync();
+        var created = await ReadAsync(await AddExpenseAsync(_ania, EqualExpense(10m, _aniaId, _aniaId)));
+        var outsider = await CreateUserAndLoginAsync("obcy@example.pl");
+        var url = $"/groups/{_trip.Id}/expenses/{created.Id}";
+        var change = EqualExpense(99m, _bartekId, _bartekId);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Put, url, _bartek, change)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Delete, url, _bartek)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(HttpMethod.Put, url, outsider, change)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(HttpMethod.Delete, url, outsider)).StatusCode);
+
+        // Nothing changed.
+        var still = (await (await SendAsync(HttpMethod.Get, url, _ania)).Content.ReadFromJsonAsync<ExpenseDetails>(Json))!;
+        Assert.Equal(10m, still.Amount);
+    }
+
+    [Fact]
+    public async Task Invalid_change_returns_400_and_keeps_the_expense()
+    {
+        await GivenTripWithAniaBartekCelinaAsync();
+        var created = await ReadAsync(await AddExpenseAsync(_ania, EqualExpense(10m, _aniaId, _aniaId)));
+        var url = $"/groups/{_trip.Id}/expenses/{created.Id}";
+
+        var badSplit = await SendAsync(HttpMethod.Put, url, _ania, new
+        {
+            description = "X", amount = 10m, paidByUserId = _aniaId, splitMethod = "percent", version = created.Version,
+            participants = new[] { new { userId = _aniaId, weight = 50 } },
+        });
+        var missingFields = await SendAsync(HttpMethod.Put, url, _ania, new { description = "X" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, badSplit.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, missingFields.StatusCode);
+        var still = (await (await SendAsync(HttpMethod.Get, url, _ania)).Content.ReadFromJsonAsync<ExpenseDetails>(Json))!;
+        Assert.Equal("Kawa", still.Description);
+        Assert.Null(still.UpdatedAt);
+    }
+
+    [Fact]
+    public async Task Changing_an_expense_through_another_groups_url_gives_404()
+    {
+        await GivenTripWithAniaBartekCelinaAsync();
+        var created = await ReadAsync(await AddExpenseAsync(_ania, EqualExpense(10m, _aniaId, _aniaId)));
+        var otherGroup = (await (await SendAsync(HttpMethod.Post, "/groups", _ania, new { name = "Inna" })).Content.ReadFromJsonAsync<GroupDetails>())!;
+
+        var response = await SendAsync(HttpMethod.Put, $"/groups/{otherGroup.Id}/expenses/{created.Id}", _ania, EqualExpense(5m, _aniaId, _aniaId));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    // ---------- decision 15A: edits from an old copy ----------
+
+    [Fact]
+    public async Task Edit_from_an_old_copy_returns_409_and_keeps_the_newer_change()
+    {
+        await GivenTripWithAniaBartekCelinaAsync();
+        var created = await ReadAsync(await AddExpenseAsync(_ania, EqualExpense(10m, _aniaId, _aniaId)));
+        var url = $"/groups/{_trip.Id}/expenses/{created.Id}";
+
+        // Tab 1 and tab 2 both opened the expense at `created.Version`. Tab 1 saves first:
+        var tab1 = await SendAsync(HttpMethod.Put, url, _ania, EqualExpense(30m, _aniaId, _aniaId, version: created.Version));
+        Assert.Equal(HttpStatusCode.OK, tab1.StatusCode);
+        var afterTab1 = (await tab1.Content.ReadFromJsonAsync<ExpenseDetails>(Json))!;
+        Assert.NotEqual(created.Version, afterTab1.Version);
+
+        // Tab 2 still holds the old version:
+        var tab2 = await SendAsync(HttpMethod.Put, url, _ania, EqualExpense(99m, _aniaId, _aniaId, version: created.Version));
+
+        Assert.Equal(HttpStatusCode.Conflict, tab2.StatusCode);
+        Assert.Equal("Expense changed", (await tab2.Content.ReadFromJsonAsync<ProblemDetails>())!.Title);
+        var stored = (await (await SendAsync(HttpMethod.Get, url, _ania)).Content.ReadFromJsonAsync<ExpenseDetails>(Json))!;
+        Assert.Equal(30m, stored.Amount); // tab 1's change survived
+
+        // After reloading (new version) tab 2 can save.
+        var retry = await SendAsync(HttpMethod.Put, url, _ania, EqualExpense(99m, _aniaId, _aniaId, version: stored.Version));
+        Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
+    }
+
+    [Fact]
+    public async Task Change_without_version_returns_400()
+    {
+        await GivenTripWithAniaBartekCelinaAsync();
+        var created = await ReadAsync(await AddExpenseAsync(_ania, EqualExpense(10m, _aniaId, _aniaId)));
+
+        var response = await SendAsync(HttpMethod.Put, $"/groups/{_trip.Id}/expenses/{created.Id}", _ania, EqualExpense(30m, _aniaId, _aniaId));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("version", (await response.Content.ReadFromJsonAsync<ProblemDetails>())!.Detail);
+    }
+
+    // ---------- DELETE /groups/{groupId}/expenses/{id} (step 6c) ----------
+
+    [Fact]
+    public async Task Author_can_delete_and_it_is_gone_for_everyone()
+    {
+        await GivenTripWithAniaBartekCelinaAsync();
+        var created = await ReadAsync(await AddExpenseAsync(_ania, EqualExpense(10m, _aniaId, _aniaId)));
+        var url = $"/groups/{_trip.Id}/expenses/{created.Id}";
+
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(HttpMethod.Delete, url, _ania)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(HttpMethod.Get, url, _bartek)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(HttpMethod.Delete, url, _ania)).StatusCode);
+        var list = (await (await SendAsync(HttpMethod.Get, $"/groups/{_trip.Id}/expenses", _ania)).Content.ReadFromJsonAsync<List<ExpenseDetails>>(Json))!;
+        Assert.Empty(list);
+    }
+
+    [Fact]
+    public async Task Change_and_delete_require_login()
+    {
+        var url = $"/groups/{Guid.NewGuid()}/expenses/{Guid.NewGuid()}";
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await SendAsync(HttpMethod.Put, url, null, new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await SendAsync(HttpMethod.Delete, url, null)).StatusCode);
+    }
+
     // ---------- helpers ----------
 
     private async Task GivenTripWithAniaBartekCelinaAsync(string? currency = null)
@@ -298,9 +446,9 @@ public class ExpensesTests(ApiFactory api) : IntegrationTest(api)
         return (await me.Content.ReadFromJsonAsync<ExpenseSplitter.Api.Features.Auth.GetMe.Response>())!.Id;
     }
 
-    private static object EqualExpense(decimal amount, Guid paidBy, Guid participant, string description = "Kawa") => new
+    private static object EqualExpense(decimal amount, Guid paidBy, Guid participant, string description = "Kawa", uint? version = null) => new
     {
-        description, amount, paidByUserId = paidBy, splitMethod = "equal",
+        description, amount, paidByUserId = paidBy, splitMethod = "equal", version,
         participants = new[] { new { userId = participant } },
     };
 

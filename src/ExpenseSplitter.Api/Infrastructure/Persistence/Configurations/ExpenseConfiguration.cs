@@ -36,8 +36,8 @@ internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
         builder.HasMany<ExpenseShare>("_shares").WithOne().HasForeignKey(s => s.ExpenseId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation("_shares").UsePropertyAccessMode(PropertyAccessMode.Field);
 
-        // Optimistic concurrency (PostgreSQL xmin): two edits of the same expense at once → one wins (step 6c).
-        builder.Property<uint>("Version").IsRowVersion();
+        // Optimistic concurrency on PostgreSQL xmin. Exposed as Expense.Version so clients can send it back (decision 15A).
+        builder.Property(e => e.Version).IsRowVersion();
     }
 }
 

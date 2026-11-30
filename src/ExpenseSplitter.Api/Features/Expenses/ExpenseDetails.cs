@@ -18,12 +18,14 @@ public sealed record ExpenseDetails(
     Guid CreatedByUserId,
     DateTimeOffset CreatedAt,
     DateTimeOffset? UpdatedAt,
-    IReadOnlyList<ExpenseShareInfo> Shares)
+    IReadOnlyList<ExpenseShareInfo> Shares,
+    uint Version)
 {
     public static ExpenseDetails From(Expense e) => new(
         e.Id, e.GroupId, e.Description, ApiAmount.FromMinor(e.AmountMinor), e.CurrencyCode, e.SplitMethod,
         e.PaidByUserId, e.CreatedByUserId, e.CreatedAt, e.UpdatedAt,
-        e.Shares.Select(s => new ExpenseShareInfo(s.UserId, ApiAmount.FromMinor(s.AmountMinor), s.Weight)).ToList());
+        e.Shares.Select(s => new ExpenseShareInfo(s.UserId, ApiAmount.FromMinor(s.AmountMinor), s.Weight)).ToList(),
+        e.Version);
 }
 
 public sealed record ExpenseShareInfo(Guid UserId, decimal Amount, int? Weight);
@@ -71,6 +73,9 @@ internal static class ExpenseQueries
 
     public static ProblemHttpResult ExpenseNotFound() =>
         TypedResults.Problem("There is no such expense in this group.", statusCode: StatusCodes.Status404NotFound, title: "Expense not found");
+
+    public static ProblemHttpResult NotTheAuthor() =>
+        TypedResults.Problem("Only the person who added the expense can change or delete it.", statusCode: StatusCodes.Status403Forbidden, title: "Not allowed");
 
     public static ProblemHttpResult InvalidToken() =>
         TypedResults.Problem("The token is not valid.", statusCode: StatusCodes.Status401Unauthorized, title: "Unauthorized");
