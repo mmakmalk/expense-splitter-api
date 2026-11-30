@@ -50,13 +50,19 @@ public static class CreateExpense
         var participants = new List<SplitParticipant>(request.Participants.Count);
         foreach (var p in request.Participants)
         {
+            // Validation attributes don't look inside null list items: `"participants": [null]` lands here.
+            if (p?.UserId is not { } participantId)
+            {
+                return ExpenseQueries.InvalidExpense("Every participant needs a userId.");
+            }
+
             long? exactMinor = null;
             if (p.Amount is { } exact && (exactMinor = ApiAmount.ToMinor(exact)) is null)
             {
-                return ExpenseQueries.InvalidExpense("Each amount must have at most 2 decimal places.");
+                return ExpenseQueries.InvalidExpense("Each amount must have at most 2 decimal places and be at most 100 000 000.00.");
             }
 
-            participants.Add(new SplitParticipant(p.UserId!.Value, exactMinor, p.Weight));
+            participants.Add(new SplitParticipant(participantId, exactMinor, p.Weight));
         }
 
         Expense expense;
@@ -77,7 +83,10 @@ public static class CreateExpense
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
+        catch (DbUpdateException e) when (e.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.ForeignKeyViolation, ConstraintName: "fk_expenses_groups_group_id",
+        })
         {
             return ExpenseQueries.GroupNotFound(); // the group was deleted a moment earlier
         }

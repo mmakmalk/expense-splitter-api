@@ -11,6 +11,9 @@ public sealed class Expense
     public const int DescriptionMaxLength = 200;
     public const int MaxParticipants = 100;
 
+    /// <summary>Longest split method name stored as text ("percent").</summary>
+    public const int SplitMethodMaxLength = 16;
+
     /// <summary>100 000 000.00 in minor units: a sanity limit, far above any shared bill.</summary>
     public const long MaxAmountMinor = 100_000_000_00;
 
@@ -109,11 +112,14 @@ public sealed class Expense
         SplitMethod = method;
         PaidByUserId = paidByUserId;
 
+        // A weight only means something for Percent/Shares: don't store a value that played no part.
+        var keepsWeight = method is SplitMethod.Percent or SplitMethod.Shares;
+
         _shares.Clear();
         for (var i = 0; i < shares.Count; i++)
         {
             var (participant, share) = shares[i];
-            _shares.Add(new ExpenseShare(Id, participant.UserId, i, share.Minor, participant.Weight));
+            _shares.Add(new ExpenseShare(Id, participant.UserId, i, share.Minor, keepsWeight ? participant.Weight : null));
         }
     }
 }

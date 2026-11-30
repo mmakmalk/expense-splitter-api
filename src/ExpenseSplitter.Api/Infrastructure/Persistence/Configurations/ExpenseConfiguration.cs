@@ -18,7 +18,7 @@ internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
         builder.Property(e => e.Description).HasMaxLength(Expense.DescriptionMaxLength).IsRequired();
         builder.Property(e => e.AmountMinor).IsRequired();
         builder.Property(e => e.CurrencyCode).HasColumnName("currency").HasMaxLength(Currency.CodeLength).IsFixedLength().IsRequired();
-        builder.Property(e => e.SplitMethod).HasConversion<string>().HasMaxLength(16).IsRequired();
+        builder.Property(e => e.SplitMethod).HasConversion<string>().HasMaxLength(Expense.SplitMethodMaxLength).IsRequired();
         builder.Property(e => e.CreatedAt).IsRequired();
 
         // The database double-checks the rule "an amount is always positive".

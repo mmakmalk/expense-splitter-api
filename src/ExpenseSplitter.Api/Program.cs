@@ -16,7 +16,7 @@ builder.Services.AddValidation();
 builder.Services.AddSingleton(TimeProvider.System);
 // Enums as text in JSON: "splitMethod": "equal" instead of 0.
 builder.Services.ConfigureHttpJsonOptions(o =>
-    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
+    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)));
 
 builder.Services.AddPersistence(builder.Configuration); // also registers health checks
 builder.Services.AddJwtAuthentication(builder.Configuration);

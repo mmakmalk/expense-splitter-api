@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -101,16 +102,17 @@ public class ExpensesTests(ApiFactory api) : IntegrationTest(api)
         }
     }
 
+    // Amounts as text, parsed to decimal: money never goes through double (CLAUDE.md, ADR-0011).
     [Theory]
-    [InlineData(10.001)]   // fraction of a grosz
-    [InlineData(0)]
-    [InlineData(-5)]
-    [InlineData(100000000.01)]
-    public async Task Bad_amounts_return_400(double amount)
+    [InlineData("10.001")]   // fraction of a grosz
+    [InlineData("0")]
+    [InlineData("-5")]
+    [InlineData("100000000.01")]
+    public async Task Bad_amounts_return_400(string amount)
     {
         await GivenTripWithAniaBartekCelinaAsync();
 
-        var response = await AddExpenseAsync(_ania, EqualExpense((decimal)amount, _aniaId, _aniaId));
+        var response = await AddExpenseAsync(_ania, EqualExpense(decimal.Parse(amount, CultureInfo.InvariantCulture), _aniaId, _aniaId));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -158,6 +160,39 @@ public class ExpensesTests(ApiFactory api) : IntegrationTest(api)
         });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Null_participant_or_numeric_split_method_return_400_not_500()
+    {
+        await GivenTripWithAniaBartekCelinaAsync();
+
+        var nullParticipant = await AddExpenseAsync(_ania, new
+        {
+            description = "X", amount = 10m, paidByUserId = _aniaId, splitMethod = "equal", participants = new object?[] { null },
+        });
+        var numericMethod = await AddExpenseAsync(_ania, new
+        {
+            description = "X", amount = 10m, paidByUserId = _aniaId, splitMethod = 1, participants = new[] { new { userId = _aniaId } },
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, nullParticipant.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, numericMethod.StatusCode);
+    }
+
+    [Fact]
+    public async Task Weight_is_not_stored_for_an_equal_split()
+    {
+        await GivenTripWithAniaBartekCelinaAsync();
+
+        var expense = await ReadAsync(await AddExpenseAsync(_ania, new
+        {
+            description = "X", amount = 100m, paidByUserId = _aniaId, splitMethod = "equal",
+            participants = new object[] { new { userId = _aniaId, weight = 90 }, new { userId = _bartekId, weight = 10 } },
+        }));
+
+        Assert.Equal([50m, 50m], expense.Shares.Select(s => s.Amount));
+        Assert.All(expense.Shares, s => Assert.Null(s.Weight));
     }
 
     // ---------- who can see / add ----------
