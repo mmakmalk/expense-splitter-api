@@ -27,7 +27,7 @@ Członek grupy dodaje wydatek („Ania zapłaciła 120 zł za pizzę dla 3 osób
 
 ## Konsekwencje
 - `POST /groups/{groupId}/expenses`, `GET /groups/{groupId}/expenses`, `GET /groups/{groupId}/expenses/{id}`.
-- Krok 6c: `PUT /groups/{groupId}/expenses/{id}` (zastępuje cały wydatek, to samo ciało co przy dodawaniu) i `DELETE`. **Tylko autor**: inny członek dostaje 403, obcy 404. Waluty wydatku nie da się zmienić. Dwie edycje naraz: jedna wygrywa, druga dostaje 409 (`xmin`).
+- Krok 6c: `PUT /groups/{groupId}/expenses/{id}` (zastępuje cały wydatek, to samo ciało co przy dodawaniu) i `DELETE`. **Tylko autor**: inny członek dostaje 403, obcy 404. Waluty wydatku nie da się zmienić. Dwie edycje w tej samej chwili: jedna wygrywa, druga dostaje 409 (`xmin`). Ochrona przed edycją ze starej kopii (np. druga karta): decyzja 15, do podjęcia.
 - Czas zapisu jest zaokrąglany do mikrosekundy (dokładność PostgreSQL), więc API zwraca ten sam czas przed odczytem z bazy i po nim.
 - Osoba spoza grupy dostaje 404 (ADR-0010). Id wydatku z innej grupy również daje 404.
 - Konta osoby, która występuje w wydatkach, nie da się usunąć (`ON DELETE RESTRICT`). Usuwania kont jeszcze nie ma.

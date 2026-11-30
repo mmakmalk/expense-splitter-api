@@ -5,6 +5,7 @@ using ExpenseSplitter.Domain.Amounts;
 using ExpenseSplitter.Domain.Expenses;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace ExpenseSplitter.Api.Features.Expenses;
 
@@ -64,10 +65,18 @@ public static class UpdateExpense
         }
         catch (DbUpdateConcurrencyException)
         {
-            // Changed or deleted (e.g. in another tab) between our read and our save.
-            return TypedResults.Problem("The expense was changed or deleted in the meantime. Load it again and retry.", statusCode: StatusCodes.Status409Conflict, title: "Expense changed");
+            // Changed or deleted between our read and our save (within this request).
+            return ChangedInTheMeantime();
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
+        {
+            // Deleted meanwhile and the edit added a person: the new share row has no expense to point at.
+            return ChangedInTheMeantime();
         }
 
         return TypedResults.Ok(ExpenseDetails.From(expense));
     }
+
+    private static ProblemHttpResult ChangedInTheMeantime() =>
+        TypedResults.Problem("The expense was changed or deleted in the meantime. Load it again and retry.", statusCode: StatusCodes.Status409Conflict, title: "Expense changed");
 }
