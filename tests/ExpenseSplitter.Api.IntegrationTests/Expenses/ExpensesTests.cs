@@ -283,7 +283,7 @@ public class ExpensesTests(ApiFactory api) : IntegrationTest(api)
 
         var response = await SendAsync(HttpMethod.Put, $"/groups/{_trip.Id}/expenses/{created.Id}", _ania, new
         {
-            description = "Kawa i ciastko", amount = 30m, paidByUserId = _bartekId, splitMethod = "shares",
+            description = "Kawa i ciastko", amount = 30m, paidByUserId = _bartekId, splitMethod = "shares", version = created.Version,
             participants = new object[] { new { userId = _celinaId, weight = 2 }, new { userId = _bartekId, weight = 1 } },
         });
 
@@ -329,7 +329,7 @@ public class ExpensesTests(ApiFactory api) : IntegrationTest(api)
 
         var badSplit = await SendAsync(HttpMethod.Put, url, _ania, new
         {
-            description = "X", amount = 10m, paidByUserId = _aniaId, splitMethod = "percent",
+            description = "X", amount = 10m, paidByUserId = _aniaId, splitMethod = "percent", version = created.Version,
             participants = new[] { new { userId = _aniaId, weight = 50 } },
         });
         var missingFields = await SendAsync(HttpMethod.Put, url, _ania, new { description = "X" });
@@ -351,6 +351,46 @@ public class ExpensesTests(ApiFactory api) : IntegrationTest(api)
         var response = await SendAsync(HttpMethod.Put, $"/groups/{otherGroup.Id}/expenses/{created.Id}", _ania, EqualExpense(5m, _aniaId, _aniaId));
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    // ---------- decision 15A: edits from an old copy ----------
+
+    [Fact]
+    public async Task Edit_from_an_old_copy_returns_409_and_keeps_the_newer_change()
+    {
+        await GivenTripWithAniaBartekCelinaAsync();
+        var created = await ReadAsync(await AddExpenseAsync(_ania, EqualExpense(10m, _aniaId, _aniaId)));
+        var url = $"/groups/{_trip.Id}/expenses/{created.Id}";
+
+        // Tab 1 and tab 2 both opened the expense at `created.Version`. Tab 1 saves first:
+        var tab1 = await SendAsync(HttpMethod.Put, url, _ania, EqualExpense(30m, _aniaId, _aniaId, version: created.Version));
+        Assert.Equal(HttpStatusCode.OK, tab1.StatusCode);
+        var afterTab1 = (await tab1.Content.ReadFromJsonAsync<ExpenseDetails>(Json))!;
+        Assert.NotEqual(created.Version, afterTab1.Version);
+
+        // Tab 2 still holds the old version:
+        var tab2 = await SendAsync(HttpMethod.Put, url, _ania, EqualExpense(99m, _aniaId, _aniaId, version: created.Version));
+
+        Assert.Equal(HttpStatusCode.Conflict, tab2.StatusCode);
+        Assert.Equal("Expense changed", (await tab2.Content.ReadFromJsonAsync<ProblemDetails>())!.Title);
+        var stored = (await (await SendAsync(HttpMethod.Get, url, _ania)).Content.ReadFromJsonAsync<ExpenseDetails>(Json))!;
+        Assert.Equal(30m, stored.Amount); // tab 1's change survived
+
+        // After reloading (new version) tab 2 can save.
+        var retry = await SendAsync(HttpMethod.Put, url, _ania, EqualExpense(99m, _aniaId, _aniaId, version: stored.Version));
+        Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
+    }
+
+    [Fact]
+    public async Task Change_without_version_returns_400()
+    {
+        await GivenTripWithAniaBartekCelinaAsync();
+        var created = await ReadAsync(await AddExpenseAsync(_ania, EqualExpense(10m, _aniaId, _aniaId)));
+
+        var response = await SendAsync(HttpMethod.Put, $"/groups/{_trip.Id}/expenses/{created.Id}", _ania, EqualExpense(30m, _aniaId, _aniaId));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("version", (await response.Content.ReadFromJsonAsync<ProblemDetails>())!.Detail);
     }
 
     // ---------- DELETE /groups/{groupId}/expenses/{id} (step 6c) ----------
@@ -406,9 +446,9 @@ public class ExpensesTests(ApiFactory api) : IntegrationTest(api)
         return (await me.Content.ReadFromJsonAsync<ExpenseSplitter.Api.Features.Auth.GetMe.Response>())!.Id;
     }
 
-    private static object EqualExpense(decimal amount, Guid paidBy, Guid participant, string description = "Kawa") => new
+    private static object EqualExpense(decimal amount, Guid paidBy, Guid participant, string description = "Kawa", uint? version = null) => new
     {
-        description, amount, paidByUserId = paidBy, splitMethod = "equal",
+        description, amount, paidByUserId = paidBy, splitMethod = "equal", version,
         participants = new[] { new { userId = participant } },
     };
 

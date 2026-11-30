@@ -10,7 +10,7 @@ using Npgsql;
 namespace ExpenseSplitter.Api.Features.Expenses;
 
 /// <summary>
-/// PUT /groups/{groupId}/expenses/{id}: replaces an expense (same body as adding one).
+/// PUT /groups/{groupId}/expenses/{id}: replaces an expense (same body as adding one, plus the "version" you last saw).
 /// Only its author (decision 14A): other members get 403, outsiders 404.
 /// </summary>
 public static class UpdateExpense
@@ -41,6 +41,20 @@ public static class UpdateExpense
         {
             return ExpenseQueries.NotTheAuthor();
         }
+
+        // Decision 15A: the client sends the version it last saw. Someone saved since → 409, nothing is overwritten.
+        if (request.Version is not { } seenVersion)
+        {
+            return ExpenseQueries.InvalidExpense("Send the \"version\" of the expense you are changing (it is in every expense response).");
+        }
+
+        if (seenVersion != expense.Version)
+        {
+            return ChangedInTheMeantime();
+        }
+
+        // Also make the database check it, for a save that sneaks in between this line and SaveChanges.
+        db.Entry(expense).Property(e => e.Version).OriginalValue = seenVersion;
 
         if (request.TryConvert(out var amountMinor, out var participants) is { } invalid)
         {

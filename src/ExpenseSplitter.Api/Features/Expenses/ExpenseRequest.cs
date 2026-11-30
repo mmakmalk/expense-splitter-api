@@ -10,8 +10,11 @@ public sealed record ExpenseRequest(
     [property: Required] decimal? Amount,
     [property: Required] Guid? PaidByUserId,
     [property: Required] SplitMethod? SplitMethod,
-    [property: Required, MinLength(1), MaxLength(Expense.MaxParticipants)] List<ExpenseRequest.Participant> Participants)
+    [property: Required, MinLength(1), MaxLength(Expense.MaxParticipants)] List<ExpenseRequest.Participant> Participants,
+    uint? Version = null)
 {
+    // Version: ignored when adding; REQUIRED when changing (PUT) - the "version" the client last saw (decision 15A).
+
     /// <summary>Amount is used for Exact split, Weight for Percent and Shares, neither for Equal.</summary>
     public sealed record Participant([property: Required] Guid? UserId, decimal? Amount, int? Weight);
 

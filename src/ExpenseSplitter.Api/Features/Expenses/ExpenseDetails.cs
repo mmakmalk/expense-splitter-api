@@ -18,12 +18,14 @@ public sealed record ExpenseDetails(
     Guid CreatedByUserId,
     DateTimeOffset CreatedAt,
     DateTimeOffset? UpdatedAt,
-    IReadOnlyList<ExpenseShareInfo> Shares)
+    IReadOnlyList<ExpenseShareInfo> Shares,
+    uint Version)
 {
     public static ExpenseDetails From(Expense e) => new(
         e.Id, e.GroupId, e.Description, ApiAmount.FromMinor(e.AmountMinor), e.CurrencyCode, e.SplitMethod,
         e.PaidByUserId, e.CreatedByUserId, e.CreatedAt, e.UpdatedAt,
-        e.Shares.Select(s => new ExpenseShareInfo(s.UserId, ApiAmount.FromMinor(s.AmountMinor), s.Weight)).ToList());
+        e.Shares.Select(s => new ExpenseShareInfo(s.UserId, ApiAmount.FromMinor(s.AmountMinor), s.Weight)).ToList(),
+        e.Version);
 }
 
 public sealed record ExpenseShareInfo(Guid UserId, decimal Amount, int? Weight);

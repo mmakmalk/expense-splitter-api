@@ -40,6 +40,12 @@ public sealed class Expense
 
     public DateTimeOffset? UpdatedAt { get; private set; }
 
+    /// <summary>
+    /// Changes every time the expense is saved (set by the database). A client sends back the version it saw;
+    /// if the expense changed since, the edit is refused (decision 15A).
+    /// </summary>
+    public uint Version { get; private set; }
+
     public Money Amount => Money.FromMinor(AmountMinor, Currency.Of(CurrencyCode));
 
     /// <summary>In the order the participants were given (that order decides who gets leftover grosze).</summary>
