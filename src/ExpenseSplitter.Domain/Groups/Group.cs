@@ -1,3 +1,5 @@
+using ExpenseSplitter.Domain.Amounts;
+
 namespace ExpenseSplitter.Domain.Groups;
 
 /// <summary>
@@ -18,18 +20,24 @@ public sealed class Group
 
     public DateTimeOffset CreatedAt { get; private set; }
 
+    /// <summary>Stored as the ISO code ("PLN"). One currency for all expenses of the group (ADR-0011).</summary>
+    public string CurrencyCode { get; private set; }
+
+    public Currency Currency => Currency.Of(CurrencyCode);
+
     public IReadOnlyCollection<GroupMember> Members => _members;
 
-    private Group(Guid id, string name, Guid createdByUserId, DateTimeOffset createdAt)
+    private Group(Guid id, string name, Guid createdByUserId, DateTimeOffset createdAt, string currencyCode)
     {
         Id = id;
         Name = name;
         CreatedByUserId = createdByUserId;
         CreatedAt = createdAt;
+        CurrencyCode = currencyCode;
     }
 
-    /// <summary>Creates a group. The creator automatically becomes its first member.</summary>
-    public static Group Create(string name, Guid creatorUserId, DateTimeOffset now)
+    /// <summary>Creates a group (default currency PLN). The creator automatically becomes its first member.</summary>
+    public static Group Create(string name, Guid creatorUserId, DateTimeOffset now, Currency? currency = null)
     {
         var trimmed = name?.Trim() ?? "";
         if (trimmed.Length is 0 or > NameMaxLength)
@@ -38,7 +46,8 @@ public sealed class Group
         }
 
         var nowUtc = now.ToUniversalTime();
-        var group = new Group(Guid.CreateVersion7(nowUtc), trimmed, creatorUserId, nowUtc);
+        var code = (currency ?? Currency.Pln).Code;
+        var group = new Group(Guid.CreateVersion7(nowUtc), trimmed, creatorUserId, nowUtc, code);
         group._members.Add(new GroupMember(group.Id, creatorUserId, nowUtc));
         return group;
     }

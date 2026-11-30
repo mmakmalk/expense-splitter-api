@@ -1,3 +1,4 @@
+using ExpenseSplitter.Domain.Amounts;
 using ExpenseSplitter.Domain.Groups;
 using ExpenseSplitter.Domain.Users;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +14,10 @@ internal sealed class GroupConfiguration : IEntityTypeConfiguration<Group>
         builder.Property(g => g.Id).ValueGeneratedNever();
         builder.Property(g => g.Name).HasMaxLength(Group.NameMaxLength).IsRequired();
         builder.Property(g => g.CreatedAt).IsRequired();
+        builder.Ignore(g => g.Currency);
+        // Groups created before currencies existed get PLN.
+        builder.Property(g => g.CurrencyCode).HasColumnName("currency").HasMaxLength(Currency.CodeLength)
+            .IsFixedLength().IsRequired().HasDefaultValue(Currency.Pln.Code);
 
         // The creator's account can't be deleted while their group exists (keeps "who can delete" meaningful).
         builder.HasOne<User>().WithMany().HasForeignKey(g => g.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
