@@ -33,9 +33,11 @@ Zobacz `docs/adr/`. Najważniejsze:
 - ADR-0007: wszystkie błędy jako ProblemDetails. ADR-0008: walidacja wbudowana w .NET 10 (atrybuty).
 - ADR-0009: logowanie: JWT na 15 min + refresh token na 7 dni (rotacja). Klucz `Jwt:SigningKey` nigdy w repo.
 - ADR-0010: grupy: tylko osoby z kontem, wszyscy członkowie równi, usuwa tylko twórca. Spoza grupy → zawsze 404 (zapytania zawężone do członka: `GroupQueries.LoadForMemberAsync`).
+- ADR-0011: pieniądze tylko jako `Money` (grosze w `long` + waluta). Nigdy `double`/`float`. Dzielenie tylko przez `SplitEvenly`/`Allocate` (reszta groszy dla kolejnych osób).
 - ADR-0005: testy integracyjne z prawdziwym Postgresem (Testcontainers), jeden kontener na przebieg, czyszczenie bazy przez Respawn przed każdym testem.
 
 ## Testy
+- Jednostkowe (logika Domain, bez bazy, ułamek sekundy): `tests/ExpenseSplitter.Domain.Tests`. Każda reguła liczenia pieniędzy ma tu test.
 - Integracyjne: `tests/ExpenseSplitter.Api.IntegrationTests`. Nowa klasa testów:
   `[Collection(ApiCollection.Name)] public class XTests(ApiFactory api) : IntegrationTest(api)`.
   Masz wtedy `Client` (HttpClient do API) i czystą bazę na starcie każdego testu.
