@@ -6,7 +6,7 @@ namespace ExpenseSplitter.Api.Features.Groups;
 
 /// <summary>What CreateGroup, GetGroup and AddMember return: the group with its members.</summary>
 public sealed record GroupDetails(
-    Guid Id, string Name, Guid CreatedByUserId, DateTimeOffset CreatedAt, IReadOnlyList<GroupMemberInfo> Members);
+    Guid Id, string Name, string Currency, Guid CreatedByUserId, DateTimeOffset CreatedAt, IReadOnlyList<GroupMemberInfo> Members);
 
 public sealed record GroupMemberInfo(Guid UserId, string DisplayName, string Email);
 
@@ -20,7 +20,7 @@ internal static class GroupQueries
     {
         var group = await db.Groups.AsNoTracking()
             .Where(g => g.Id == groupId && g.Members.Any(m => m.UserId == userId))
-            .Select(g => new { g.Id, g.Name, g.CreatedByUserId, g.CreatedAt })
+            .Select(g => new { g.Id, g.Name, g.CurrencyCode, g.CreatedByUserId, g.CreatedAt })
             .SingleOrDefaultAsync(ct);
 
         if (group is null)
@@ -36,7 +36,7 @@ internal static class GroupQueries
                 select new GroupMemberInfo(u.Id, u.DisplayName, u.Email))
             .ToListAsync(ct);
 
-        return new GroupDetails(group.Id, group.Name, group.CreatedByUserId, group.CreatedAt, members);
+        return new GroupDetails(group.Id, group.Name, group.CurrencyCode, group.CreatedByUserId, group.CreatedAt, members);
     }
 
     public static ProblemHttpResult NotFound() =>

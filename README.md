@@ -41,6 +41,20 @@ curl -X DELETE localhost:5080/groups/<id> -H "$T"   # tylko twórca
 ```
 > **Windows / Git Bash:** polskie znaki wpisane w `-d '...'` mogą dotrzeć jako złe kodowanie (API odpowie 400). Zapisz JSON do pliku w UTF-8 i wyślij go przez `--data-binary @plik.json`.
 
+Grupa w innej walucie: `-d '{"name":"Trip","currency":"EUR"}'` (domyślnie PLN).
+
+### Przykład: wydatki
+```bash
+# Ania zapłaciła 100 zł za pizzę dla 3 osób, po równo → 33.34 + 33.33 + 33.33
+curl -X POST localhost:5080/groups/<groupId>/expenses -H "$T" -H "$J" -d '{
+  "description": "Pizza", "amount": 100.00, "paidByUserId": "<ania>",
+  "splitMethod": "equal",
+  "participants": [ {"userId":"<ania>"}, {"userId":"<bartek>"}, {"userId":"<celina>"} ] }'
+# inne sposoby: "exact" (participants[].amount), "percent" (participants[].weight, suma 100), "shares" (participants[].weight)
+curl localhost:5080/groups/<groupId>/expenses -H "$T"            # wszystkie, od najnowszego
+curl localhost:5080/groups/<groupId>/expenses/<id> -H "$T"
+```
+
 ### Samo API, bez Dockera
 Uruchom samą bazę i raz podaj aplikacji jej adres jako lokalny sekret (nie trafia do gita):
 ```bash
