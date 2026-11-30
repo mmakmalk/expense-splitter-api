@@ -70,9 +70,23 @@ public static class GetBalances
                 select new { UserId = g.Key, Total = g.Sum(s => s.AmountMinor) })
             .ToDictionaryAsync(x => x.UserId, x => x.Total, ct);
 
+        // Repayments (decision 17A): what each person gave back and what each person received.
+        var sent = await db.Settlements.AsNoTracking()
+            .Where(s => s.GroupId == groupId)
+            .GroupBy(s => s.FromUserId)
+            .Select(g => new { UserId = g.Key, Total = g.Sum(s => s.AmountMinor) })
+            .ToDictionaryAsync(x => x.UserId, x => x.Total, ct);
+
+        var received = await db.Settlements.AsNoTracking()
+            .Where(s => s.GroupId == groupId)
+            .GroupBy(s => s.ToUserId)
+            .Select(g => new { UserId = g.Key, Total = g.Sum(s => s.AmountMinor) })
+            .ToDictionaryAsync(x => x.UserId, x => x.Total, ct);
+
         await snapshot.CommitAsync(ct);
 
-        var plan = BalanceCalculator.Calculate(members.Select(m => m.Id).ToList(), paid, owed, Currency.Of(currency));
+        var plan = BalanceCalculator.Calculate(
+            members.Select(m => m.Id).ToList(), paid, owed, Currency.Of(currency), sent, received);
 
         var names = members.ToDictionary(m => m.Id, m => m.DisplayName);
         string Name(Guid id) => names.GetValueOrDefault(id, "(former member)");

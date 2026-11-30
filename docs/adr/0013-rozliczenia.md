@@ -1,7 +1,7 @@
 # ADR-0013: Rozliczenia: salda, najmniej przelewów i zapis spłat
 
 - **Data:** 2026-11-30
-- **Status:** Zaakceptowana (16B w kroku 7a, 17A w kroku 7b)
+- **Status:** Zaakceptowana. Wdrożona: 16B w kroku 7a, 17A w kroku 7b.
 
 ## Kontekst
 Z wydatków trzeba policzyć, kto komu ile oddaje. Przykład: Ania zapłaciła 300 zł (hotel), Bartek 150 zł (jedzenie), oba wydatki po równo na 3 osoby.
@@ -25,3 +25,11 @@ Z wydatków trzeba policzyć, kto komu ile oddaje. Przykład: Ania zapłaciła 3
 - Logika jest w `Domain/Balances/BalanceCalculator`. Sumy liczy baza (`GROUP BY`) w jednej transakcji `REPEATABLE READ`, żeby wszystkie odczyty pochodziły z tej samej chwili.
 - `GET /groups/{groupId}/balances` → `{ currency, balances[{userId, displayName, net}], transfers[{from…, to…, amount}] }`. Tylko członkowie, obcy → 404.
 - Osoby bez wydatków są pokazane z saldem 0, w kolejności dołączenia do grupy.
+
+## Spłaty (krok 7b, decyzja 17A)
+- `POST /groups/{groupId}/settlements` `{ fromUserId, toUserId, amount }` → 201. Zapisać może **tylko osoba, która oddaje, albo ta, która dostaje**. Inny członek dostaje 403, obcy 404.
+- `GET /groups/{groupId}/settlements` → lista od najnowszej (tylko członkowie). `DELETE .../{id}` → tylko osoba, która zapisała (jak przy wydatkach, 14A). Inni dostają 403.
+- Saldo = zapłacone − udziały **+ oddane − otrzymane**. Częściowe spłaty się sumują. Nadpłata przesuwa saldo na drugą stronę, a przelewy to pokażą.
+- Reguły w `Domain/Settlements/Settlement`: dwie różne osoby, obie w grupie, kwota 0,01–100 000 000, waluta grupy. Baza dodatkowo pilnuje `amount_minor > 0` i `from_user_id <> to_user_id`.
+- Usunięcie grupy usuwa jej spłaty (tak jak wydatki). Kont uczestników nie da się usunąć (`RESTRICT`).
+- Spłat się nie edytuje: pomyłkę usuwa się i zapisuje od nowa.

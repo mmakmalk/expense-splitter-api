@@ -65,6 +65,11 @@ curl localhost:5080/groups/<groupId>/balances -H "$T"
 #                    {"userId":"<celina>","displayName":"Celina","net":-150.00} ],
 #     "transfers": [ {"fromUserId":"<celina>","fromDisplayName":"Celina","toUserId":"<ania>","toDisplayName":"Ania","amount":150.00} ] }
 # Osoby rozpoznawaj po userId: imiona (displayName) mogą się powtarzać.
+
+# Celina oddała Ani 150 zł (zapisuje Celina albo Ania) → salda wracają do zera
+curl -X POST localhost:5080/groups/<groupId>/settlements -H "$T" -H "$J" -d '{"fromUserId":"<celina>","toUserId":"<ania>","amount":150.00}'
+curl localhost:5080/groups/<groupId>/settlements -H "$T"           # historia spłat
+curl -X DELETE localhost:5080/groups/<groupId>/settlements/<id> -H "$T"   # pomyłka: tylko ten, kto zapisał
 ```
 
 ### Samo API, bez Dockera

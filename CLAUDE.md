@@ -33,7 +33,7 @@ Zobacz `docs/adr/`. Najważniejsze:
 - ADR-0007: wszystkie błędy jako ProblemDetails. ADR-0008: walidacja wbudowana w .NET 10 (atrybuty).
 - ADR-0009: logowanie: JWT na 15 min + refresh token na 7 dni (rotacja). Klucz `Jwt:SigningKey` nigdy w repo.
 - ADR-0010: grupy: tylko osoby z kontem, wszyscy członkowie równi, usuwa tylko twórca. Spoza grupy → zawsze 404 (zapytania zawężone do członka: `GroupQueries.LoadForMemberAsync`).
-- ADR-0013: rozliczenia: saldo = zapłacone − udziały, przelewy algorytmem zachłannym (`Domain/Balances/BalanceCalculator`). Spłaty: krok 7b.
+- ADR-0013: rozliczenia: saldo = zapłacone − udziały, przelewy algorytmem zachłannym (`Domain/Balances/BalanceCalculator`). Spłaty (`Domain/Settlements`) zapisuje tylko ten, kto oddaje albo dostaje.
 - ADR-0012: wydatki: 4 sposoby podziału (equal/exact/percent/shares), zmienia tylko autor, usunięcie grupy usuwa wydatki. Reguły w `Domain/Expenses`, `ExpenseRuleException` → 400.
 - ADR-0011: pieniądze tylko jako `Money` (grosze w `long` + waluta). Nigdy `double`/`float`. Dzielenie tylko przez `SplitEvenly`/`Allocate` (reszta groszy dla kolejnych osób).
 - ADR-0005: testy integracyjne z prawdziwym Postgresem (Testcontainers), jeden kontener na przebieg, czyszczenie bazy przez Respawn przed każdym testem.

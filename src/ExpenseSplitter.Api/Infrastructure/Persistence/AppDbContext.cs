@@ -1,5 +1,6 @@
 using ExpenseSplitter.Domain.Expenses;
 using ExpenseSplitter.Domain.Groups;
+using ExpenseSplitter.Domain.Settlements;
 using ExpenseSplitter.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,6 +20,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Expense> Expenses => Set<Expense>();
 
     public DbSet<ExpenseShare> ExpenseShares => Set<ExpenseShare>();
+
+    public DbSet<Settlement> Settlements => Set<Settlement>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

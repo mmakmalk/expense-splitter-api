@@ -190,6 +190,66 @@ namespace ExpenseSplitter.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("group_members", (string)null);
                 });
 
+            modelBuilder.Entity("ExpenseSplitter.Domain.Settlements.Settlement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("amount_minor");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency")
+                        .IsFixedLength();
+
+                    b.Property<Guid>("FromUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("from_user_id");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<Guid>("RecordedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recorded_by_user_id");
+
+                    b.Property<Guid>("ToUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("to_user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_settlements");
+
+                    b.HasIndex("FromUserId")
+                        .HasDatabaseName("ix_settlements_from_user_id");
+
+                    b.HasIndex("RecordedByUserId")
+                        .HasDatabaseName("ix_settlements_recorded_by_user_id");
+
+                    b.HasIndex("ToUserId")
+                        .HasDatabaseName("ix_settlements_to_user_id");
+
+                    b.HasIndex("GroupId", "CreatedAt")
+                        .HasDatabaseName("ix_settlements_group_id_created_at");
+
+                    b.ToTable("settlements", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_settlements_amount_positive", "amount_minor > 0");
+
+                            t.HasCheckConstraint("ck_settlements_not_to_self", "from_user_id <> to_user_id");
+                        });
+                });
+
             modelBuilder.Entity("ExpenseSplitter.Domain.Users.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -350,6 +410,37 @@ namespace ExpenseSplitter.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_group_members_users_user_id");
+                });
+
+            modelBuilder.Entity("ExpenseSplitter.Domain.Settlements.Settlement", b =>
+                {
+                    b.HasOne("ExpenseSplitter.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("FromUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_settlements_users_from_user_id");
+
+                    b.HasOne("ExpenseSplitter.Domain.Groups.Group", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_settlements_groups_group_id");
+
+                    b.HasOne("ExpenseSplitter.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("RecordedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_settlements_users_recorded_by_user_id");
+
+                    b.HasOne("ExpenseSplitter.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("ToUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_settlements_users_to_user_id");
                 });
 
             modelBuilder.Entity("ExpenseSplitter.Domain.Users.RefreshToken", b =>
