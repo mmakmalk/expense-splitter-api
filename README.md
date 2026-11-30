@@ -60,8 +60,11 @@ curl -X DELETE localhost:5080/groups/<groupId>/expenses/<id> -H "$T"            
 ### Przykład: kto komu ile oddaje
 ```bash
 curl localhost:5080/groups/<groupId>/balances -H "$T"
-# → { "balances": [ {"displayName":"Ania","net":150.00}, {"displayName":"Bartek","net":0}, {"displayName":"Celina","net":-150.00} ],
-#     "transfers": [ {"fromDisplayName":"Celina","toDisplayName":"Ania","amount":150.00} ] }
+# → { "currency": "PLN",
+#     "balances":  [ {"userId":"<ania>","displayName":"Ania","net":150.00}, {"userId":"<bartek>","displayName":"Bartek","net":0},
+#                    {"userId":"<celina>","displayName":"Celina","net":-150.00} ],
+#     "transfers": [ {"fromUserId":"<celina>","fromDisplayName":"Celina","toUserId":"<ania>","toDisplayName":"Ania","amount":150.00} ] }
+# Osoby rozpoznawaj po userId: imiona (displayName) mogą się powtarzać.
 ```
 
 ### Samo API, bez Dockera

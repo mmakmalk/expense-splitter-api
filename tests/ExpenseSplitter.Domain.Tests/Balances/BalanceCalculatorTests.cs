@@ -71,12 +71,14 @@ public class BalanceCalculatorTests
         var random = new Random(77);
         for (var round = 0; round < 500; round++)
         {
-            var people = Enumerable.Range(0, random.Next(1, 12)).Select(_ => Guid.NewGuid()).ToArray();
+            // Ids from the seeded random too, so a failure (incl. tie order) is reproducible.
+            var people = Enumerable.Range(0, random.Next(1, 12)).Select(_ => NextGuid(random)).ToArray();
             var paid = new Dictionary<Guid, long>();
             var owed = people.ToDictionary(p => p, _ => 0L);
 
             // A few random expenses split evenly: realistic, always consistent.
-            for (var e = 0; e < random.Next(0, 8); e++)
+            var expenseCount = random.Next(0, 8);
+            for (var e = 0; e < expenseCount; e++)
             {
                 var payer = people[random.Next(people.Length)];
                 var amount = Money.FromMinor(random.NextInt64(1, 1_000_000), Currency.Pln);
@@ -102,5 +104,12 @@ public class BalanceCalculatorTests
             Assert.All(after.Values, v => Assert.Equal(0, v));
             Assert.True(plan.Transfers.Count <= Math.Max(0, people.Length - 1));
         }
+    }
+
+    private static Guid NextGuid(Random random)
+    {
+        var bytes = new byte[16];
+        random.NextBytes(bytes);
+        return new Guid(bytes);
     }
 }

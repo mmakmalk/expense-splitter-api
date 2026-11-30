@@ -67,7 +67,16 @@ public class BalancesTests(ApiFactory api) : IntegrationTest(api)
         await GivenTripAsync();
         var created = await AddEqualExpenseAsync(_ania, "Hotel", 300m, _aniaId);
 
-        await SendAsync(HttpMethod.Delete, $"/groups/{_groupId}/expenses/{created}", _ania);
+        // Change: it was actually Bartek who paid.
+        var changed = await SendAsync(HttpMethod.Put, $"/groups/{_groupId}/expenses/{created.Id}", _ania, new
+        {
+            description = "Hotel", amount = 300m, paidByUserId = _bartekId, splitMethod = "equal", version = created.Version,
+            participants = new[] { new { userId = _aniaId }, new { userId = _bartekId }, new { userId = _celinaId } },
+        });
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        Assert.Equal([-100m, 200m, -100m], (await GetBalancesAsync(_ania)).Balances.Select(b => b.Net));
+
+        await SendAsync(HttpMethod.Delete, $"/groups/{_groupId}/expenses/{created.Id}", _ania);
 
         Assert.All((await GetBalancesAsync(_ania)).Balances, b => Assert.Equal(0m, b.Net));
     }
@@ -101,7 +110,7 @@ public class BalancesTests(ApiFactory api) : IntegrationTest(api)
         _celinaId = full.Members.Single(m => m.Email == "celina@example.pl").UserId;
     }
 
-    private async Task<Guid> AddEqualExpenseAsync(string token, string description, decimal amount, Guid paidBy)
+    private async Task<IdOnly> AddEqualExpenseAsync(string token, string description, decimal amount, Guid paidBy)
     {
         var response = await SendAsync(HttpMethod.Post, $"/groups/{_groupId}/expenses", token, new
         {
@@ -109,7 +118,7 @@ public class BalancesTests(ApiFactory api) : IntegrationTest(api)
             participants = new[] { new { userId = _aniaId }, new { userId = _bartekId }, new { userId = _celinaId } },
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        return (await response.Content.ReadFromJsonAsync<IdOnly>())!.Id;
+        return (await response.Content.ReadFromJsonAsync<IdOnly>())!;
     }
 
     private async Task<GetBalances.Response> GetBalancesAsync(string token)
@@ -119,5 +128,5 @@ public class BalancesTests(ApiFactory api) : IntegrationTest(api)
         return (await response.Content.ReadFromJsonAsync<GetBalances.Response>())!;
     }
 
-    private sealed record IdOnly(Guid Id);
+    private sealed record IdOnly(Guid Id, uint Version);
 }
