@@ -57,6 +57,13 @@ curl -X PUT localhost:5080/groups/<groupId>/expenses/<id> -H "$T" -H "$J" -d '{ 
 curl -X DELETE localhost:5080/groups/<groupId>/expenses/<id> -H "$T"                                # tylko autor
 ```
 
+### Przykład: kto komu ile oddaje
+```bash
+curl localhost:5080/groups/<groupId>/balances -H "$T"
+# → { "balances": [ {"displayName":"Ania","net":150.00}, {"displayName":"Bartek","net":0}, {"displayName":"Celina","net":-150.00} ],
+#     "transfers": [ {"fromDisplayName":"Celina","toDisplayName":"Ania","amount":150.00} ] }
+```
+
 ### Samo API, bez Dockera
 Uruchom samą bazę i raz podaj aplikacji jej adres jako lokalny sekret (nie trafia do gita):
 ```bash
