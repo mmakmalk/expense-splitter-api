@@ -42,4 +42,11 @@ Problem znaleziony przez oba przeglądy PR #13: dłużnik mógł zapisać „odd
 2. Potwierdzenie przez odbiorcę (stan „czeka”): bezpieczniej, ale więcej kodu.
 3. Zapisuje tylko odbiorca: zmienia decyzję 17A.
 
-Konsekwencja: nieuczciwa osoba może zapisywać i kasować w kółko, ale wszystko widać na liście spłat całej grupy. Reguła jest w jednym miejscu: `Settlement.CanBeDeletedBy`. Ten sam warunek powtarza samo `DELETE` w bazie.
+Konsekwencja: usunięcie jest **trwałe i nie zostawia śladu**. Odbiorca może więc skasować spłatę, która naprawdę była (dług „wraca”), a dłużnik nie ma w aplikacji dowodu. Przyjęte świadomie (decyzja 18b, niżej): grupa to znajomi, którzy sobie ufają.
+
+### Decyzja 18b: ślad po usuniętych spłatach (znalezione przez `/code-review` PR #14)
+1. **Zostawić jak jest, opisać ograniczenie.** ← **wybrane** (2026-12-11, priorytet: szybkie wydanie 1.0)
+2. Usunięta spłata zostaje na liście jako „usunięta przez X” (miękkie usuwanie).
+3. Odbiorca potwierdza spłatę (stan „czeka”).
+
+Do rozważenia po 1.0: opcja 2. Reguła jest w jednym miejscu: `Settlement.CanBeDeletedBy`. Ten sam warunek powtarza samo `DELETE` w bazie.
