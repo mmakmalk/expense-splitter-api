@@ -1,6 +1,8 @@
 <Project>
   <!-- Shared settings for every project in the solution. -->
   <PropertyGroup>
+    <!-- Changed only by /release (ADR-0014). -->
+    <Version>1.0.0</Version>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
