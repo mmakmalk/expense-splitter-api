@@ -8,8 +8,8 @@ using Microsoft.EntityFrameworkCore;
 namespace ExpenseSplitter.Api.Features.Settlements;
 
 /// <summary>
-/// DELETE /groups/{groupId}/settlements/{id}: undo a repayment recorded by mistake.
-/// Only the person who recorded it (others: 403); outsiders: 404.
+/// DELETE /groups/{groupId}/settlements/{id}: undo a repayment (a mistake, or a fake "I paid you").
+/// Either person in the repayment may do it (decision 18A); other members get 403, outsiders 404.
 /// </summary>
 public static class DeleteSettlement
 {
@@ -29,24 +29,24 @@ public static class DeleteSettlement
             return ExpenseQueries.GroupNotFound();
         }
 
-        var recorderId = await db.Settlements.AsNoTracking()
-            .Where(s => s.Id == id && s.GroupId == groupId)
-            .Select(s => (Guid?)s.RecordedByUserId)
-            .SingleOrDefaultAsync(ct);
+        var settlement = await db.Settlements.AsNoTracking()
+            .SingleOrDefaultAsync(s => s.Id == id && s.GroupId == groupId, ct);
 
-        if (recorderId is null)
+        if (settlement is null)
         {
             return SettlementProblems.NotFound();
         }
 
-        if (recorderId != userId)
+        // The rule lives in one place: the domain.
+        if (!settlement.CanBeDeletedBy(userId))
         {
-            return SettlementProblems.NotTheRecorder();
+            return SettlementProblems.NotAPartyToDelete();
         }
 
-        // The recorder condition is repeated in the DELETE itself.
+        // A SQL copy of Settlement.CanBeDeletedBy (EF can't translate the C# method): change both together.
+        // It guards against the record changing between the check above and this DELETE.
         var deleted = await db.Settlements
-            .Where(s => s.Id == id && s.GroupId == groupId && s.RecordedByUserId == userId)
+            .Where(s => s.Id == id && s.GroupId == groupId && (s.FromUserId == userId || s.ToUserId == userId))
             .ExecuteDeleteAsync(ct);
 
         return deleted == 0 ? SettlementProblems.NotFound() : TypedResults.NoContent();

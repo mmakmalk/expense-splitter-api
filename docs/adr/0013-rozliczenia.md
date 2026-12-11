@@ -28,10 +28,25 @@ Z wydatków trzeba policzyć, kto komu ile oddaje. Przykład: Ania zapłaciła 3
 
 ## Spłaty (krok 7b, decyzja 17A)
 - `POST /groups/{groupId}/settlements` `{ fromUserId, toUserId, amount }` → 201. Zapisać może **tylko osoba, która oddaje, albo ta, która dostaje**. Inny członek dostaje 403, obcy 404.
-- `GET /groups/{groupId}/settlements` → lista od najnowszej (tylko członkowie). `DELETE .../{id}` → tylko osoba, która zapisała (jak przy wydatkach, 14A). Inni dostają 403.
+- `GET /groups/{groupId}/settlements` → lista od najnowszej (tylko członkowie). `DELETE .../{id}` → **obie strony spłaty** (decyzja 18, niżej). Inni członkowie dostają 403.
 - Saldo = zapłacone − udziały **+ oddane − otrzymane**. Częściowe spłaty się sumują. Nadpłata przesuwa saldo na drugą stronę, a przelewy to pokażą.
 - Reguły w `Domain/Settlements/Settlement`: dwie różne osoby, obie w grupie, kwota 0,01–100 000 000, waluta grupy. Baza dodatkowo pilnuje `amount_minor > 0` i `from_user_id <> to_user_id`.
 - Usunięcie grupy usuwa jej spłaty (tak jak wydatki). Kont uczestników nie da się usunąć (`RESTRICT`).
 - Spłat się nie edytuje: pomyłkę usuwa się i zapisuje od nowa.
 - Kolejność sprawdzania: najpierw poprawność danych (400), na końcu „czy wolno” (403).
 - **Znane ograniczenia:** (1) wysłanie tego samego zapisu dwa razy (podwójne kliknięcie, ponowienie po zerwanym połączeniu) zapisze spłatę dwa razy, bo nie ma klucza idempotencji. Pomyłkę trzeba usunąć. (2) Lista spłat nie jest stronicowana; przy bardzo długiej historii do rozważenia.
+
+## Decyzja 18: fałszywa spłata
+Problem znaleziony przez oba przeglądy PR #13: dłużnik mógł zapisać „oddałem”, choć nie oddał, a wierzyciel nie mógł tego cofnąć (usuwał tylko ten, kto zapisał).
+1. **Obie strony spłaty mogą usunąć zapis.** ← **wybrane**. Wierzyciel usuwa fałszywy zapis i dług wraca.
+2. Potwierdzenie przez odbiorcę (stan „czeka”): bezpieczniej, ale więcej kodu.
+3. Zapisuje tylko odbiorca: zmienia decyzję 17A.
+
+Konsekwencja: usunięcie jest **trwałe i nie zostawia śladu**. Odbiorca może więc skasować spłatę, która naprawdę była (dług „wraca”), a dłużnik nie ma w aplikacji dowodu. Przyjęte świadomie (decyzja 18b, niżej): grupa to znajomi, którzy sobie ufają.
+
+### Decyzja 18b: ślad po usuniętych spłatach (znalezione przez `/code-review` PR #14)
+1. **Zostawić jak jest, opisać ograniczenie.** ← **wybrane** (2026-12-11, priorytet: szybkie wydanie 1.0)
+2. Usunięta spłata zostaje na liście jako „usunięta przez X” (miękkie usuwanie).
+3. Odbiorca potwierdza spłatę (stan „czeka”).
+
+Do rozważenia po 1.0: opcja 2. Reguła jest w jednym miejscu: `Settlement.CanBeDeletedBy`. Ten sam warunek powtarza samo `DELETE` w bazie.
