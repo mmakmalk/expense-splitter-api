@@ -23,10 +23,11 @@ Jeśli użytkownik nie poda wersji: zaproponuj ją na podstawie zmian i poczekaj
 1. Sprawdź stan:
    - `git status` musi być czysty, a gałąź to `main` po `git pull`.
    - `gh pr list --state open` nie może mieć PR-ów, które mają wejść do tego wydania. Jeśli są, zapytaj, czy czekamy.
-   - Tag `v<wersja>` nie może istnieć (`git tag -l v<wersja>`, `gh release view v<wersja>` musi dać błąd).
+   - Tag `v<wersja>` nie może istnieć **na GitHubie**: `git ls-remote --tags origin v<wersja>` musi zwrócić pusto (samo `git tag -l` widzi tylko tagi lokalne).
 2. Testy: `dotnet test ExpenseSplitter.slnx` (wymaga Dockera). Gdy któryś nie przechodzi, przerwij.
-3. Zbierz zmiany od ostatniego tagu (`git describe --tags --abbrev=0`; brak tagu = cała historia):
-   `git log <ostatni-tag>..HEAD --merges --pretty="%s%n%b"` oraz tytuły PR-ów (`gh pr list --state merged --search "merged:>=<data ostatniego tagu>"`).
+3. Zbierz zmiany od ostatniego tagu (`git fetch --tags`, potem `git describe --tags --abbrev=0`; brak tagu = cała historia).
+   Numery PR-ów bierz **tylko** z `git log <ostatni-tag>..HEAD --merges --pretty="%s"` („Merge pull request #N”), a tytuły z `gh pr view <N> --json title`.
+   Nie używaj `gh pr list --search merged:>=<data>`: domyślnie zwraca tylko 30 PR-ów, a porównanie po samej dacie powtarza PR-y z dnia ostatniego tagu.
 4. Utwórz branch `chore/release-<wersja>` i zmień:
    - `Directory.Build.props`: `<Version><wersja></Version>`.
    - `CHANGELOG.md`: nowa sekcja **na górze** (format [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/)):
@@ -37,13 +38,16 @@ Jeśli użytkownik nie poda wersji: zaproponuj ją na podstawie zmian i poczekaj
      ```
      Pomijaj zmiany niewidoczne dla użytkownika (refaktoryzacje, testy), chyba że są ważne. Na dole pliku zaktualizuj link `[<wersja>]: https://github.com/<owner>/<repo>/releases/tag/v<wersja>`.
 5. `dotnet build`, commit `chore: release <wersja>`, push brancha, `gh pr create` z treścią sekcji CHANGELOG.
-6. Powiedz użytkownikowi: „scal PR, potem wpisz `/release publish <wersja>`”. **Nie scalaj sam** (zabronione w `settings.json`).
+6. Uruchom `/code-review` i `/security-review` na tym PR (wymóg z CLAUDE.md), popraw znalezione błędy. Dopiero potem powiedz użytkownikowi: „scal PR, potem wpisz `/release publish <wersja>`”. **Nie scalaj sam** (zabronione w `settings.json`).
 
 ## Faza 2: `/release publish <wersja>`
 
-1. `git switch main && git pull`. Sprawdź, że PR wydania jest scalony: `Directory.Build.props` ma `<Version><wersja></Version>`, a `CHANGELOG.md` ma sekcję `[<wersja>]`. Jeśli nie, przerwij.
-2. Sprawdź, czy wszystkie commity z brancha wydania są w `main` (`git merge-base --is-ancestor`).
-3. Tag z adnotacją na aktualnym `main`: `git tag -a v<wersja> -m "v<wersja>"`, potem `git push origin v<wersja>`. Wypychamy **tylko tag**, nigdy `main`.
+1. `git switch main && git pull && git fetch --tags`. Sprawdź PR wydania: `gh pr view chore/release-<wersja> --json state,mergeCommit,headRefOid`.
+   - `state` musi być `MERGED`. Jeśli nie, przerwij.
+   - Ostatni commit brancha (`headRefOid`) musi być w PR przed scaleniem, czyli nie może być „spóźnionych” poprawek poza PR. Działa też przy squash merge, bo sprawdzamy stan PR, a nie przodków.
+2. Commit do otagowania = **`mergeCommit` tego PR**, nie „aktualny `main`”. Jeśli po nim w `main` są inne commity, i tak tagujemy `mergeCommit`, żeby tag zawierał dokładnie to, co opisuje CHANGELOG.
+   Sprawdź na nim: `git show <mergeCommit>:Directory.Build.props` ma `<Version><wersja></Version>`, a `git show <mergeCommit>:CHANGELOG.md` ma sekcję `[<wersja>]`.
+3. Tag z adnotacją: `git tag -a v<wersja> <mergeCommit> -m "v<wersja>"`, potem `git push origin v<wersja>`. Wypychamy **tylko tag**, nigdy `main`.
 4. Notatki wydania = sekcja `[<wersja>]` z `CHANGELOG.md` zapisana do pliku tymczasowego:
    `gh release create v<wersja> --title "v<wersja>" --notes-file <plik> --verify-tag`
    (dla 0.x dodaj `--prerelease`).
