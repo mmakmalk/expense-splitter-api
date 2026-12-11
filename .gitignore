@@ -34,3 +34,6 @@ secrets.json
 # OS
 .DS_Store
 Thumbs.db
+
+# The /release skill folder is not build output.
+!.claude/skills/release/
