@@ -54,6 +54,9 @@ Zobacz `docs/adr/`. Najważniejsze:
 - Health check: `GET /health` (sprawdza też bazę)
 - Nowa migracja EF Core: `dotnet ef migrations add <Nazwa> -p src/ExpenseSplitter.Api -o Infrastructure/Persistence/Migrations`. Migracje wykonują się same przy starcie API (ADR-0006).
 
+## Wydania
+- `/release <wersja>` (`.claude/skills/release/`): numer wersji w `Directory.Build.props`, wpis w `CHANGELOG.md`, PR. Po scaleniu: `/release publish <wersja>` robi tag i stronę wydania na GitHubie (ADR-0014). SemVer, tagów się nie przesuwa.
+
 ## Endpointy (wzór dla każdej funkcji)
 - **Nowy endpoint dodawaj komendą `/new-endpoint <Funkcja> <Akcja> <METODA> <ścieżka>`** (`.claude/skills/new-endpoint/`). Skill prowadzi przez poniższy wzór, szablony i testy.
 - `src/ExpenseSplitter.Api/Features/<Funkcja>/<Akcja>.cs`: statyczna klasa z `Request` (record + atrybuty walidacji), `Response`, `Map(group)` i `HandleAsync(...)`. Gdy kilka akcji zwraca dokładnie to samo, mogą dzielić jeden typ odpowiedzi w osobnym pliku (np. `Features/Auth/TokenResponse.cs`). To samo dotyczy zapytań, które z założenia są identyczne, np. dodanie i zmiana wydatku (`Features/Expenses/ExpenseRequest.cs`).

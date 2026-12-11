@@ -82,6 +82,16 @@ dotnet run --project src/ExpenseSplitter.Api
 ```
 Tabele w bazie tworzą się same przy starcie aplikacji.
 
+## Znane ograniczenia (wersja 1.0)
+Świadomie odłożone (ADR-0014, decyzja 19D):
+- **Nie można opuścić grupy.** Członka może dodać każdy członek, ale nikt nie może z grupy wyjść ani zostać usunięty; zostaje tylko usunięcie całej grupy przez twórcę.
+- **Brak limitu prób logowania.** Hasło można zgadywać bez ograniczeń. Przed wystawieniem API do internetu dodaj rate limiting (np. na reverse proxy).
+- **Brak automatycznych testów na GitHubie (CI).** Testy uruchamia się lokalnie: `dotnet test ExpenseSplitter.slnx`.
+- **Usunięcie spłaty nie zostawia śladu** (ADR-0013, decyzja 18b). Każda ze stron może ją skasować i nigdzie tego nie widać.
+- **Podwójne wysłanie spłaty zapisze ją dwa razy** (brak klucza idempotencji). Listy wydatków i spłat nie są stronicowane.
+
+Historia zmian: [CHANGELOG.md](CHANGELOG.md).
+
 ## Struktura
 ```
 src/
