@@ -43,7 +43,8 @@ public static class DeleteSettlement
             return SettlementProblems.NotAPartyToDelete();
         }
 
-        // The same condition is repeated in the DELETE itself (nobody can slip in between).
+        // A SQL copy of Settlement.CanBeDeletedBy (EF can't translate the C# method): change both together.
+        // It guards against the record changing between the check above and this DELETE.
         var deleted = await db.Settlements
             .Where(s => s.Id == id && s.GroupId == groupId && (s.FromUserId == userId || s.ToUserId == userId))
             .ExecuteDeleteAsync(ct);

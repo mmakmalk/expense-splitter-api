@@ -116,6 +116,17 @@ public class SettlementsTests(ApiFactory api) : IntegrationTest(api)
         var mistake = (await (await RecordAsync(_celina, _celinaId, _aniaId, 1500m)).Content.ReadFromJsonAsync<SettlementDetails>())!;
 
         Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(HttpMethod.Delete, $"/groups/{_groupId}/settlements/{mistake.Id}", _celina)).StatusCode);
+        Assert.Equal(-150m, (await GetBalancesAsync(_ania)).Balances.Single(b => b.UserId == _celinaId).Net);
+    }
+
+    [Fact]
+    public async Task Giver_can_delete_a_repayment_the_receiver_recorded()
+    {
+        await GivenBoardExampleAsync();
+        var recordedByAnia = (await (await RecordAsync(_ania, _celinaId, _aniaId, 150m)).Content.ReadFromJsonAsync<SettlementDetails>())!;
+
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(HttpMethod.Delete, $"/groups/{_groupId}/settlements/{recordedByAnia.Id}", _celina)).StatusCode);
+        Assert.Equal(-150m, (await GetBalancesAsync(_ania)).Balances.Single(b => b.UserId == _celinaId).Net);
     }
 
     [Fact]
